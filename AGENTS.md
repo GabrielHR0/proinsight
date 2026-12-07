@@ -26,11 +26,11 @@ Quando o desenvolvedor disser que deseja **estudar**, aprender um conceito, prat
 
 ## Stack
 
-- **Java 21** + **Spring Boot 3.2.4**
+- **Java 21** + **Spring Boot 3.5.16**
 - **MongoDB 6.0** via Docker
 - **Maven** (wrapper: `./mvnw`)
-- Spring Data MongoDB, Spring Security 7.0.2, Spring Actuator, Micrometer + Prometheus
-- Testes: JUnit 5 + Mockito + Spring Boot Test
+- Spring Data MongoDB, Spring Security (versão gerenciada pelo Spring Boot), Spring Actuator, Micrometer + Prometheus
+- Testes: JUnit 5 + Mockito + Spring Boot Test, com ITs reais e E2E HTTP
 - Logs: Logstash Logback Encoder (JSON)
 
 ## Comandos
@@ -63,6 +63,7 @@ com.prosup.proinsight/
 
 - **Testes unitários**: sufixo `*Test.java`
 - **Testes de integração**: sufixo `*IT.java` (estendem `AbstractIntegrationTest`)
+- **Testes E2E**: sufixo `*E2EIT.java` (estendem `E2ETestBase`, HTTP real)
 - **API versionada**: `/api/v1/`, `/api/v2/`
 - **Properties por ambiente**: `application-{profile}.properties`
 - **Profile local**: ativar explicitamente com `SPRING_PROFILES_ACTIVE=local` (o padrão é `prod`)
@@ -74,6 +75,10 @@ com.prosup.proinsight/
 - `README_ARCHITECTURE.md` — visão geral da arquitetura em camadas
 - `docs/polymorphic-persistence.md` — estratégia de persistência polimórfica
 - `docs/technical-debt.md` — dívida técnica conhecida
+- `docs/plano-validacao-modular.md` — divisão por módulos, validação real e commits
+- `docs/blueprint-laudo-a4.md` — blueprint do laudo A4
+- `docs/referencia-protocolos.md` — referência científica dos protocolos
+- `docs/esteira-incremental.md` — referência de cálculo da esteira incremental
 
 ## Limitações e regras
 
