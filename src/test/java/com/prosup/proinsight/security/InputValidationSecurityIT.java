@@ -1,5 +1,6 @@
 package com.prosup.proinsight.security;
 
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
@@ -46,7 +47,7 @@ class InputValidationSecurityIT extends SecurityITBase {
                 "password", "Senha@123",
                 "userName", "user-" + UUID.randomUUID(),
                 "cref", "CREF-" + UUID.randomUUID(),
-                "cpf", "12345678901"
+                "cpf", TestDocumentGenerator.nextValidCpf()
         ));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -60,7 +61,7 @@ class InputValidationSecurityIT extends SecurityITBase {
                 "password", "curta",
                 "userName", "user-" + UUID.randomUUID(),
                 "cref", "CREF-" + UUID.randomUUID(),
-                "cpf", "12345678901"
+                "cpf", TestDocumentGenerator.nextValidCpf()
         ));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -74,7 +75,7 @@ class InputValidationSecurityIT extends SecurityITBase {
                 "password", "Senha@123",
                 "userName", "user-" + UUID.randomUUID(),
                 "cref", "CREF-" + UUID.randomUUID(),
-                "cpf", "12345678901",
+                "cpf", TestDocumentGenerator.nextValidCpf(),
                 "active", true,
                 "admin", true,
                 "academiaId", ACADEMIA_A

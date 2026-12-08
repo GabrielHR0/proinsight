@@ -51,7 +51,8 @@ class JwtAttackIT extends SecurityITBase {
 
         var response = getJson("/api/v1/clientes", bearer(header + "." + payload + ".", ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -69,7 +70,8 @@ class JwtAttackIT extends SecurityITBase {
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -94,7 +96,8 @@ class JwtAttackIT extends SecurityITBase {
         var response = getJson("/api/v1/clientes",
                 bearer(parts[0] + "." + payloadCorrompido + "." + parts[2], ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -114,7 +117,8 @@ class JwtAttackIT extends SecurityITBase {
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -135,7 +139,8 @@ class JwtAttackIT extends SecurityITBase {
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -152,7 +157,8 @@ class JwtAttackIT extends SecurityITBase {
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -160,7 +166,8 @@ class JwtAttackIT extends SecurityITBase {
     void authorizationMalformadoRejeitado() {
         var response = getJson("/api/v1/clientes", bearer("", ACADEMIA_A));
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
 @Test
@@ -175,7 +182,8 @@ class JwtAttackIT extends SecurityITBase {
         assertThat(logout.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_A));
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     private byte[] decoded(String part) {

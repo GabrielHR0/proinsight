@@ -18,6 +18,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -121,6 +122,7 @@ class JwtTokenProviderTest {
                     .verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
 
             assertThat(claims.getSubject()).isEqualTo("test@test.com");
+            assertThat(claims.get("iatMs", Long.class)).isNotNull();
         }
     }
 
@@ -357,6 +359,25 @@ class JwtTokenProviderTest {
 
             assertThatThrownBy(() -> provider.getAuthentication(token, request))
                     .isInstanceOf(JwtException.class);
+        }
+
+        @Test
+        @DisplayName("deve popular tokenIssuedAt preciso a partir de iatMs e fazer fallback quando iatMs ausente")
+        void populaTokenIssuedAtPrecisoEFallback() {
+            String token = provider.generateToken(createAuth());
+            var request = new MockHttpServletRequest();
+            Authentication auth = provider.getAuthentication(token, request);
+            CustomUserDetails details = (CustomUserDetails) auth.getPrincipal();
+
+            assertThat(details.isTokenIssuedAtPrecise()).isTrue();
+            assertThat(details.getTokenIssuedAt()).isNotNull();
+
+            String legacyToken = createTokenWithClaims(ISSUER, AUDIENCE, UUID.randomUUID().toString());
+            Authentication legacyAuth = provider.getAuthentication(legacyToken, request);
+            CustomUserDetails legacyDetails = (CustomUserDetails) legacyAuth.getPrincipal();
+
+            assertThat(legacyDetails.isTokenIssuedAtPrecise()).isFalse();
+            assertThat(legacyDetails.getTokenIssuedAt()).isNotNull();
         }
     }
 }

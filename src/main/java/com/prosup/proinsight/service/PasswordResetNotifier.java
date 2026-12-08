@@ -43,7 +43,7 @@ public class PasswordResetNotifier {
                                  @Value("${app.password-reset.smtp-password:}") String smtpPassword,
                                  @Value("${app.password-reset.smtp-starttls:true}") boolean smtpStartTls,
                                  @Value("${app.password-reset.from:no-reply@proinsight.com}") String from,
-                                 @Value("${app.password-reset.reset-url:http://localhost:5173/reset-password}") String resetUrl) {
+                                 @Value("${app.password-reset.reset-url:}") String resetUrl) {
         this.environment = environment;
         this.smtpHost = smtpHost;
         this.smtpPort = smtpPort;
@@ -55,6 +55,10 @@ public class PasswordResetNotifier {
     }
 
     public void send(String email, String rawToken) {
+        if (resetUrl == null || resetUrl.isBlank()) {
+            log.error("Password reset e-mail not sent: app.password-reset.reset-url is not configured");
+            return;
+        }
         String resetLink = buildResetLink(rawToken);
 
         if (smtpHost == null || smtpHost.isBlank()) {

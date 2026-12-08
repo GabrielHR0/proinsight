@@ -1,5 +1,6 @@
 package com.prosup.proinsight.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prosup.proinsight.domain.enums.Permissao;
 import com.prosup.proinsight.domain.model.CustomUserDetails;
 import com.prosup.proinsight.domain.model.User;
@@ -29,11 +30,12 @@ class TenantContextFilterTest {
     private static final String ACADEMIA_A = "academia-a";
     private static final String ACADEMIA_B = "academia-b";
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private TenantContextFilter filter;
 
     @BeforeEach
     void setUp() {
-        filter = new TenantContextFilter();
+        filter = new TenantContextFilter(new ProblemSecurityExceptionHandler(objectMapper));
     }
 
     @AfterEach
@@ -101,22 +103,72 @@ class TenantContextFilterTest {
         filter.doFilter(request, response, chain);
 
         assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentType()).startsWith("application/problem+json");
         assertThat(chainCalled).isFalse();
         assertThat(TenantContext.getAcademiaId()).isNull();
     }
 
     @Test
-    @DisplayName("deve retornar 403 quando header X-Academia-Id é enviado sem autenticacao")
-    void headerSemAutenticacaoDeveRetornar403() throws Exception {
+    @DisplayName("deve prosseguir sem definir tenant quando header X-Academia-Id é enviado sem autenticacao")
+    void headerSemAutenticacaoDeveProsseguirSemTenant() throws Exception {
         var request = new MockHttpServletRequest();
         request.addHeader("X-Academia-Id", ACADEMIA_A);
+        var response = new MockHttpServletResponse();
+        var chain = mock(FilterChain.class);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        AtomicBoolean tenantNullInsideChain = new AtomicBoolean(false);
+
+        org.mockito.Mockito.doAnswer(inv -> {
+            chainCalled.set(true);
+            tenantNullInsideChain.set(TenantContext.getAcademiaId() == null);
+            return null;
+        }).when(chain).doFilter(request, response);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(chainCalled).isTrue();
+        assertThat(tenantNullInsideChain).isTrue();
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(TenantContext.getAcademiaId()).isNull();
+    }
+
+    @Test
+    @DisplayName("deve retornar JSON RFC 7807 seguro mesmo com caracteres especiais no header X-Academia-Id")
+    void headerComCaracteresEspeciais_retornaJsonSeguroSemInjecao() throws Exception {
+        autenticarComAcessoA(ACADEMIA_A);
+        var request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/clientes");
+        request.addHeader("X-Academia-Id", "bad\"quote\n\\inject");
         var response = new MockHttpServletResponse();
         var chain = mock(FilterChain.class);
 
         filter.doFilter(request, response, chain);
 
         assertThat(response.getStatus()).isEqualTo(403);
-        assertThat(TenantContext.getAcademiaId()).isNull();
+        assertThat(response.getContentType()).startsWith("application/problem+json");
+        Map<?, ?> body = objectMapper.readValue(response.getContentAsString(), Map.class);
+        assertThat(body.get("status")).isEqualTo(403);
+        assertThat(body.get("type")).isEqualTo("proinsight://problems/forbidden");
+    }
+
+    @Test
+    @DisplayName("API key autenticada para academia A com header X-Academia-Id=B deve retornar 403 problem+json")
+    void apiKeyAutenticadaComHeaderDiferente_retorna403ProblemJson() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        "api-key:test", null, List.of(new SimpleGrantedAuthority("CLIENTES_LER"))));
+        TenantContext.setAcademiaId(ACADEMIA_A);
+
+        var request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/clientes");
+        request.addHeader("X-Academia-Id", ACADEMIA_B);
+        var response = new MockHttpServletResponse();
+        var chain = mock(FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getContentType()).startsWith("application/problem+json");
     }
 
     @Test
@@ -135,8 +187,8 @@ class TenantContextFilterTest {
     }
 
     @Test
-    @DisplayName("deve usar userId como tenant quando usuario nao tem academias e nao envia header")
-    void usuarioSemAcademiaUsaUserIdComoTenant() throws Exception {
+    @DisplayName("deve manter tenant null quando usuario nao tem academias e nao envia header (fail-closed)")
+    void usuarioSemAcademiaSemHeaderMantemTenantNull() throws Exception {
         var user = new User();
         user.setId("personal-user-id");
         user.setEmail("personal@test.com");
@@ -144,27 +196,28 @@ class TenantContextFilterTest {
         user.setAcademiaIds(Set.of());
 
         var permissoes = new java.util.HashMap<String, Set<Permissao>>();
-        // Mapa vazio = sem academia real
 
-        var authorities = List.of(new SimpleGrantedAuthority("CLIENTES_LER"));
+        var authorities = List.of(new SimpleGrantedAuthority("PROTOCOLOS_LER"));
         var principal = new CustomUserDetails(user, authorities, permissoes);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, "", authorities));
 
         var request = new MockHttpServletRequest();
-        // Sem header X-Academia-Id
         var response = new MockHttpServletResponse();
         var chain = mock(FilterChain.class);
-        AtomicBoolean tenantVisible = new AtomicBoolean(false);
+        AtomicBoolean tenantNullInsideChain = new AtomicBoolean(false);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
 
         org.mockito.Mockito.doAnswer(inv -> {
-            tenantVisible.set("personal-user-id".equals(TenantContext.getAcademiaId()));
+            chainCalled.set(true);
+            tenantNullInsideChain.set(TenantContext.getAcademiaId() == null);
             return null;
         }).when(chain).doFilter(request, response);
 
         filter.doFilter(request, response, chain);
 
-        assertThat(tenantVisible).isTrue();
+        assertThat(chainCalled).isTrue();
+        assertThat(tenantNullInsideChain).isTrue();
     }
 
     @Test

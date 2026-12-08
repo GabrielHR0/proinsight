@@ -1,5 +1,6 @@
 package com.prosup.proinsight.service;
 
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.enums.Permissao;
 import com.prosup.proinsight.domain.model.CustomUserDetails;
 import com.prosup.proinsight.domain.model.User;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -28,6 +31,7 @@ class AuthorizationServiceTest {
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
+        TenantContext.clear();
     }
 
     private void autenticarComo(String userId, Map<String, Set<Permissao>> academiaPermissoes,
@@ -218,6 +222,88 @@ class AuthorizationServiceTest {
         void quandoNaoAutenticado() {
             SecurityContextHolder.clearContext();
             assertThat(auth.isSuperAdmin()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("TenantContext binding, API keys e Anonymous")
+    class TenantBindingAndApiKeys {
+
+        @Test
+        @DisplayName("rejeita acesso quando TenantContext difere do target academiaId")
+        void rejeitaCrossTenantMismatch() {
+            autenticarComo(USER_ID, Map.of(
+                    ACADEMIA_A, Set.of(Permissao.CLIENTES_LER),
+                    ACADEMIA_B, Set.of(Permissao.CLIENTES_LER)
+            ), List.of("CLIENTES_LER"));
+            TenantContext.setInHttpRequest(true);
+            TenantContext.setAcademiaId(ACADEMIA_A);
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_A)).isTrue();
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_B)).isFalse();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A))).isTrue();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A, ACADEMIA_B))).isFalse();
+        }
+
+        @Test
+        @DisplayName("falha fechado quando em HTTP request sem TenantContext para usuario comum")
+        void falhaFechadoEmHttpSemTenantContext() {
+            autenticarComo(USER_ID, Map.of(ACADEMIA_A, Set.of(Permissao.CLIENTES_LER)), List.of());
+            TenantContext.setInHttpRequest(true);
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_A)).isFalse();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A))).isFalse();
+        }
+
+        @Test
+        @DisplayName("suporta principal api-key vinculado ao TenantContext")
+        void suportaApiKey() {
+            var token = new UsernamePasswordAuthenticationToken(
+                    "api-key:integracao", null, List.of(new SimpleGrantedAuthority("CLIENTES_LER")));
+            var context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(token);
+            SecurityContextHolder.setContext(context);
+            TenantContext.setInHttpRequest(true);
+            TenantContext.setAcademiaId(ACADEMIA_A);
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_A)).isTrue();
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_B)).isFalse();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A))).isTrue();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A, ACADEMIA_B))).isFalse();
+        }
+
+        @Test
+        @DisplayName("permite SUPER_ADMIN acessar qualquer targetId valido")
+        void permiteSuperAdmin() {
+            autenticarComo(USER_ID, Map.of(), List.of("SUPER_ADMIN"));
+            TenantContext.setInHttpRequest(true);
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_B)).isTrue();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A, ACADEMIA_B))).isTrue();
+        }
+
+        @Test
+        @DisplayName("rejeita AnonymousAuthenticationToken em todos os checks")
+        void rejeitaAnonymousToken() {
+            var anon = new AnonymousAuthenticationToken(
+                    "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS")));
+            var context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(anon);
+            SecurityContextHolder.setContext(context);
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_A)).isFalse();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A))).isFalse();
+            assertThat(auth.isCurrentUser(USER_ID)).isFalse();
+            assertThat(auth.isSuperAdmin()).isFalse();
+        }
+
+        @Test
+        @DisplayName("rejeita usuario com mapa de permissoes vazio para a academia")
+        void rejeitaPermissoesVaziasNaAcademia() {
+            autenticarComo(USER_ID, Map.of(ACADEMIA_A, Set.of()), List.of());
+
+            assertThat(auth.hasAcademiaAccess(ACADEMIA_A)).isFalse();
+            assertThat(auth.hasAnyAcademiaAccess(List.of(ACADEMIA_A))).isFalse();
         }
     }
 }

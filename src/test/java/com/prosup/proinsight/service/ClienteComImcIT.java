@@ -3,26 +3,37 @@ package com.prosup.proinsight.service;
 import com.prosup.proinsight.AbstractIntegrationTest;
 import com.prosup.proinsight.api.dto.request.ClienteComImcRequest;
 import com.prosup.proinsight.api.dto.response.ClienteComImcResponse;
+import com.prosup.proinsight.bootstrap.PlanInitializer;
+import com.prosup.proinsight.bootstrap.RoleInitializer;
 import com.prosup.proinsight.domain.enums.TipoLimite;
+import com.prosup.proinsight.infrastructure.persistence.document.EntitlementSource;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantEntitlement;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.AcademiaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.composite.PersistedNivelImc;
 import com.prosup.proinsight.infrastructure.persistence.document.composite.PersistedTabelaClassificacaoGenerica;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.AvaliacaoFisicaRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -41,6 +52,8 @@ class ClienteComImcIT extends AbstractIntegrationTest {
     @Autowired
     private AcademiaRepository academiaRepository;
     @Autowired
+    private TenantRepository tenantRepository;
+    @Autowired
     private AvaliacaoFisicaRepository avaliacaoFisicaRepository;
     @Autowired
     private ProtocoloAvaliacaoRepository protocoloRepository;
@@ -54,6 +67,7 @@ class ClienteComImcIT extends AbstractIntegrationTest {
     void cleanDatabase() {
         avaliacaoFisicaRepository.deleteAll();
         clienteRepository.deleteAll();
+        tenantRepository.deleteAll();
         academiaRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -89,15 +103,39 @@ class ClienteComImcIT extends AbstractIntegrationTest {
         user.setActive(true);
         user.setAcademiaRoles(Map.of());
         user.setCref("CREF-IMC-" + suf);
-        user.setCpf("11122233344" + suf);
+        user.setCpf(TestDocumentGenerator.nextValidCpf());
         var userId = userRepository.save(user).getId();
         avaliadorId = userId;
 
+        String cnpj = TestDocumentGenerator.nextValidCnpj();
         var academia = new AcademiaDocument();
         academia.setOwnerId(userId);
-        academia.setCnpj("99888777" + suf);
+        academia.setCnpj(cnpj);
         academia.setNomeFantasia("Academia IMC Teste");
         academiaId = academiaRepository.save(academia).getId();
+
+        var tenant = new TenantDocument(
+                academiaId,
+                TenantType.ACADEMIA,
+                "Academia IMC Teste",
+                "academia-imc-" + suf,
+                cnpj,
+                "Academia IMC Teste LTDA",
+                userId
+        );
+        tenant.setMembers(new HashSet<>(Set.of(userId)));
+        tenant.setActivePlanKey(PlanInitializer.PLAN_BETA);
+        Instant exp = Instant.now().plus(90, ChronoUnit.DAYS);
+        tenant.setTenantEntitlements(new HashSet<>(Set.of(
+                new TenantEntitlement("clientes", 100L, EntitlementSource.TRIAL, exp),
+                new TenantEntitlement("avaliacoes_mes", 500L, EntitlementSource.TRIAL, exp),
+                new TenantEntitlement("seats", 5L, EntitlementSource.TRIAL, exp)
+        )));
+        tenantRepository.save(tenant);
+
+        user.setTenantIds(new HashSet<>(Set.of(academiaId)));
+        user.setAcademiaRoles(Map.of(academiaId, Set.of(RoleInitializer.ROLE_ADMIN_ID)));
+        userRepository.save(user);
     }
 
     @Test
@@ -168,5 +206,34 @@ class ClienteComImcIT extends AbstractIntegrationTest {
 
         var savedCliente = clienteRepository.findById(response.cliente().id()).orElseThrow();
         assertThat(savedCliente.getFullName()).isEqualTo("Sem IMC Teste");
+    }
+
+    @Test
+    void rejeitaPayloadParcialDeImc() {
+        var requestApenasPeso = new ClienteComImcRequest();
+        requestApenasPeso.setFullName("Apenas Peso");
+        requestApenasPeso.setEmail("peso-" + System.nanoTime() + "@test.com");
+        requestApenasPeso.setPhone("11944445555");
+        requestApenasPeso.setCpf("86295662006");
+        requestApenasPeso.setDataNascimento(LocalDate.of(2000, 1, 1));
+        requestApenasPeso.setAcademiaId(academiaId);
+        requestApenasPeso.setPesoGramas(80000);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> clienteService.criarComImc(requestApenasPeso))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Para registrar a avaliação de IMC inicial, informe tanto peso quanto altura");
+
+        var requestApenasAltura = new ClienteComImcRequest();
+        requestApenasAltura.setFullName("Apenas Altura");
+        requestApenasAltura.setEmail("altura-" + System.nanoTime() + "@test.com");
+        requestApenasAltura.setPhone("11955556666");
+        requestApenasAltura.setCpf("86295662006");
+        requestApenasAltura.setDataNascimento(LocalDate.of(2000, 1, 1));
+        requestApenasAltura.setAcademiaId(academiaId);
+        requestApenasAltura.setAlturaCm(180);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> clienteService.criarComImc(requestApenasAltura))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Para registrar a avaliação de IMC inicial, informe tanto peso quanto altura");
     }
 }

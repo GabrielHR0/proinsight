@@ -1,11 +1,15 @@
 package com.prosup.proinsight.api.controller.api.v1;
 
 import com.prosup.proinsight.api.annotation.Audited;
+import com.prosup.proinsight.config.TenantCheck;
 import com.prosup.proinsight.api.dto.request.ClienteComImcRequest;
 import com.prosup.proinsight.api.dto.request.ClienteRequest;
 import com.prosup.proinsight.api.dto.response.AvaliacaoHistoricoResponse;
 import com.prosup.proinsight.api.dto.response.ClienteComImcResponse;
 import com.prosup.proinsight.api.dto.response.ClienteResponse;
+import com.prosup.proinsight.api.dto.response.PageResponse;
+import com.prosup.proinsight.api.pagination.PageQuery;
+import com.prosup.proinsight.api.pagination.PaginationSupport;
 import com.prosup.proinsight.service.ClienteService;
 import com.prosup.proinsight.service.handler.ListagemAvaliacaoHandler;
 import jakarta.validation.Valid;
@@ -33,6 +37,7 @@ public class ClienteController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('CLIENTES_CRIAR') and @auth.hasAcademiaAccess(#request.academiaId)")
     public ResponseEntity<ClienteResponse> create(@Valid @RequestBody ClienteRequest request) {
         var response = clienteService.create(request);
@@ -47,6 +52,7 @@ public class ClienteController {
     @PostMapping("/com-imc")
     @ResponseStatus(HttpStatus.CREATED)
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('CLIENTES_CRIAR') and @auth.hasAcademiaAccess(#request.academiaId)")
     public ResponseEntity<ClienteComImcResponse> criarComImc(@Valid @RequestBody ClienteComImcRequest request) {
         var response = clienteService.criarComImc(request);
@@ -60,8 +66,11 @@ public class ClienteController {
 
     @GetMapping
     @PreAuthorize("hasAuthority('CLIENTES_LER')")
-    public List<ClienteResponse> listAll() {
-        return clienteService.listAll();
+    public PageResponse<ClienteResponse> listAll(
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        return PaginationSupport.page(clienteService.listAll(), PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/{id}")
@@ -72,6 +81,7 @@ public class ClienteController {
 
     @PutMapping("/{id}")
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('CLIENTES_ATUALIZAR') and @auth.hasAcademiaAccess(#request.academiaId)")
     public ResponseEntity<ClienteResponse> update(@PathVariable String id,
                                                   @Valid @RequestBody ClienteRequest request) {
@@ -80,20 +90,41 @@ public class ClienteController {
     }
 
     @GetMapping("/por-academia/{academiaId}")
+    @TenantCheck
     @PreAuthorize("hasAuthority('CLIENTES_LER') and @auth.hasAcademiaAccess(#academiaId)")
-    public List<ClienteResponse> findByAcademia(@PathVariable String academiaId) {
-        return clienteService.findByAcademiaId(academiaId);
+    public PageResponse<ClienteResponse> findByAcademia(
+            @PathVariable String academiaId,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        return PaginationSupport.page(
+                clienteService.findByAcademiaId(academiaId),
+                PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/por-avaliador/{avaliadorId}")
     @PreAuthorize("hasAuthority('CLIENTES_LER')")
-    public List<ClienteResponse> findByAvaliador(@PathVariable String avaliadorId) {
-        return clienteService.findByAvaliadorId(avaliadorId);
+    public PageResponse<ClienteResponse> findByAvaliador(
+            @PathVariable String avaliadorId,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        return PaginationSupport.page(
+                clienteService.findByAvaliadorId(avaliadorId),
+                PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/{clienteId}/avaliacoes")
+    @TenantCheck
     @PreAuthorize("hasAuthority('AVALIACOES_LER')")
-    public List<AvaliacaoHistoricoResponse> listarAvaliacoes(@PathVariable String clienteId) {
-        return listagemHandler.listarPorCliente(clienteId);
+    public PageResponse<AvaliacaoHistoricoResponse> listarAvaliacoes(
+            @PathVariable String clienteId,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        clienteService.validarAcessoCliente(clienteId);
+        return PaginationSupport.page(
+                listagemHandler.listarPorCliente(clienteId),
+                PageQuery.of(size, cursor, page));
     }
 }

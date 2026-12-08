@@ -3,19 +3,23 @@ package com.prosup.proinsight.service;
 import com.prosup.proinsight.api.dto.request.RegisterRequest;
 import com.prosup.proinsight.bootstrap.RoleInitializer;
 import com.prosup.proinsight.config.JwtTokenProvider;
-import com.prosup.proinsight.infrastructure.persistence.document.AcademiaDocument;
+import com.prosup.proinsight.domain.enums.Permissao;
+import com.prosup.proinsight.domain.model.CustomUserDetails;
+import com.prosup.proinsight.domain.model.User;
 import com.prosup.proinsight.infrastructure.persistence.document.RoleDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
-import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.infrastructure.transaction.MongoTransactionExecutor;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -36,9 +40,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Testes de validação dos 3 fluxos de autorização:
- * 1. Personal user (sem academia) — registra sem nome de academia
- * 2. Academia owner (com academia) — registra com nome de academia
+ * Testes de validação dos fluxos de autorização:
+ * 0. Tenantless user (simplificado) — registra sem tenant/CREF/CPF -> 0 tenants
+ * 1. Personal user (explícito) — registra com TenantType.PERSONAL_AUTONOMO -> TenantType.PERSONAL_AUTONOMO
+ * 2. Academia owner (com academia) — registra com nome de academia -> TenantType.ACADEMIA
  * 3. Invited user (convidado) — criado por admin via UserService
  */
 @ExtendWith(MockitoExtension.class)
@@ -46,25 +51,29 @@ import static org.mockito.Mockito.*;
 class RegistrationFlowsTest {
 
     @Mock private UserRepository userRepository;
-    @Mock private AcademiaRepository academiaRepository;
+    @Mock private TenantRepository tenantRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private JwtTokenProvider jwtTokenProvider;
     @Mock private CustomUserDetailsService userDetailsService;
     @Mock private MongoTransactionExecutor transactionExecutor;
 
-    @InjectMocks private RegistrationService registrationService;
-
+    private RegistrationService registrationService;
     private UserDocument savedUser;
 
     @BeforeEach
     void setUp() {
+        AuthTokenService authTokenService = new AuthTokenService(
+                userDetailsService, refreshTokenService, jwtTokenProvider);
+        registrationService = new RegistrationService(
+                userRepository, tenantRepository, passwordEncoder, authTokenService, transactionExecutor);
+
         savedUser = new UserDocument();
         savedUser.setId("user-123");
         savedUser.setUserName("testuser");
         savedUser.setEmail("test@test.com");
         savedUser.setPassword("hashed-pw");
-        savedUser.setAcademiaIds(new HashSet<>());
+        savedUser.setTenantIds(new HashSet<>());
         savedUser.setAcademiaRoles(new HashMap<>());
 
         when(transactionExecutor.execute(any(Supplier.class)))
@@ -72,21 +81,33 @@ class RegistrationFlowsTest {
         when(passwordEncoder.encode(any())).thenReturn("hashed-pw");
         when(userRepository.findByEmail(any())).thenReturn(Optional.empty());
         when(userRepository.findByUserName(any())).thenReturn(Optional.empty());
-        when(userRepository.save(any(UserDocument.class))).thenReturn(savedUser);
+        when(userRepository.save(any(UserDocument.class))).thenAnswer(inv -> {
+            UserDocument doc = inv.getArgument(0);
+            if (doc.getId() == null) {
+                doc.setId("user-123");
+            }
+            savedUser = doc;
+            return doc;
+        });
 
         when(refreshTokenService.createRefreshToken(any())).thenReturn("refresh-token-123");
         when(jwtTokenProvider.generateToken(any())).thenReturn("jwt-token-xyz");
         when(jwtTokenProvider.getExpirationMs()).thenReturn(86400000L);
 
-        var userDetails = new com.prosup.proinsight.domain.model.CustomUserDetails(
-                new com.prosup.proinsight.domain.model.User(
-                        "user-123", "testuser", "test@test.com", "hashed-pw",
-                        new HashMap<>(), true, 0, null, new HashSet<>(),
-                        null, null, null, null),
-                List.of(new SimpleGrantedAuthority("CLIENTES_LER")),
-                Map.of()
-        );
-        when(userDetailsService.toUserDetails(any())).thenReturn(userDetails);
+        when(userDetailsService.toUserDetails(any(User.class))).thenAnswer(inv -> {
+            User domain = inv.getArgument(0);
+            Map<String, Set<Permissao>> perms = new HashMap<>();
+            if (domain.getAcademiaRoles() != null) {
+                for (String tenantId : domain.getAcademiaRoles().keySet()) {
+                    perms.put(tenantId, Set.of(Permissao.CLIENTES_LER, Permissao.PROTOCOLOS_LER));
+                }
+            }
+            return new CustomUserDetails(
+                    domain,
+                    List.of(new SimpleGrantedAuthority("CLIENTES_LER")),
+                    perms
+            );
+        });
     }
 
     private RegisterRequest buildRequest(String userName, String academiaNome) {
@@ -95,11 +116,38 @@ class RegistrationFlowsTest {
         request.setEmail(userName + "@test.com");
         request.setPassword("senha12345");
         request.setCref("CREF-001");
-        request.setCpf("11122233344");
+        request.setCpf(TestDocumentGenerator.nextValidCpf());
         if (academiaNome != null) {
             request.setAcademiaNome(academiaNome);
+        } else {
+            request.setTenantType(TenantType.PERSONAL_AUTONOMO);
         }
         return request;
+    }
+
+    @Nested
+    @DisplayName("Flow 0: Tenantless User (simplificado)")
+    class TenantlessUserFlow {
+
+        @Test
+        @DisplayName("registro sem tenant/CREF normaliza CPF formatado e não cria TenantDocument")
+        void deveRegistrarSemTenantESemCrefECpf() {
+            var request = new RegisterRequest();
+            request.setUserName("novo_usuario");
+            request.setEmail("novo@test.com");
+            request.setPassword("senha12345");
+            request.setCpf(" 529.982.247-25 ");
+
+            var response = registrationService.register(request);
+
+            verify(tenantRepository, never()).save(any());
+            verify(userRepository, times(1)).save(any(UserDocument.class));
+            assertThat(savedUser.getCref()).isNull();
+            assertThat(savedUser.getCpf()).isEqualTo("52998224725");
+            assertThat(savedUser.getTenantIds()).isEmpty();
+            assertThat(savedUser.getAcademiaRoles()).isEmpty();
+            assertThat(response.academiaPermissoes()).isEmpty();
+        }
     }
 
     // ============================================================
@@ -110,29 +158,31 @@ class RegistrationFlowsTest {
     class PersonalUserFlow {
 
         @Test
-        @DisplayName("deve criar AcademiaDocument com nome 'Personal - {userName}'")
+        @DisplayName("deve criar TenantDocument com nome 'Personal - {userName}' e tipo PERSONAL_AUTONOMO")
         void deveCriarAcademiaPessoal() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("personal-acad-001");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("personal-acad-001");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("personal_user", null);
             registrationService.register(request);
 
-            var academiaCaptor = ArgumentCaptor.forClass(AcademiaDocument.class);
-            verify(academiaRepository).save(academiaCaptor.capture());
-            var savedAcademia = academiaCaptor.getValue();
+            var tenantCaptor = ArgumentCaptor.forClass(TenantDocument.class);
+            verify(tenantRepository).save(tenantCaptor.capture());
+            var savedTenant = tenantCaptor.getValue();
 
-            assertThat(savedAcademia.getNomeFantasia()).isEqualTo("Personal - personal_user");
-            assertThat(savedAcademia.getOwnerId()).isEqualTo("user-123");
+            assertThat(savedTenant.getType()).isEqualTo(TenantType.PERSONAL_AUTONOMO);
+            assertThat(savedTenant.getName()).isEqualTo("Personal - personal_user");
+            assertThat(savedTenant.getOwnerId()).isEqualTo("user-123");
+            assertThat(savedTenant.getSettings().isAllowStaffSharing()).isFalse();
         }
 
         @Test
-        @DisplayName("deve setar academiaIds no UserDocument com o ID da academia pessoal")
+        @DisplayName("deve setar tenantIds no UserDocument com o ID do tenant pessoal")
         void deveSetarAcademiaIdsNoUser() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("personal-acad-001");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("personal-acad-001");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("personal_user", null);
             registrationService.register(request);
@@ -141,15 +191,15 @@ class RegistrationFlowsTest {
             verify(userRepository, times(2)).save(userCaptor.capture());
 
             var secondSave = userCaptor.getAllValues().get(1);
-            assertThat(secondSave.getAcademiaIds()).contains("personal-acad-001");
+            assertThat(secondSave.getTenantIds()).contains("personal-acad-001");
         }
 
         @Test
-        @DisplayName("deve setar academiaRoles com role_admin na academia pessoal")
+        @DisplayName("deve setar academiaRoles com role_admin no tenant pessoal")
         void deveSetarAcademiaRolesComAdmin() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("personal-acad-001");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("personal-acad-001");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("personal_user", null);
             registrationService.register(request);
@@ -164,11 +214,11 @@ class RegistrationFlowsTest {
         }
 
         @Test
-        @DisplayName("academiaPermissoes na resposta deve conter a academiaId como key")
+        @DisplayName("academiaPermissoes na resposta deve conter o tenantId como key")
         void deveRetornarPermissoesComAcademiaId() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("personal-acad-001");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("personal-acad-001");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("personal_user", null);
             var response = registrationService.register(request);
@@ -180,11 +230,12 @@ class RegistrationFlowsTest {
         @Test
         @DisplayName("cref e cpf devem ser persistidos")
         void devePersistirCrefECpf() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("personal-acad-001");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("personal-acad-001");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("personal_user", null);
+            request.setCpf(" 529.982.247-25 ");
             registrationService.register(request);
 
             var userCaptor = ArgumentCaptor.forClass(UserDocument.class);
@@ -192,7 +243,7 @@ class RegistrationFlowsTest {
 
             var firstSave = userCaptor.getAllValues().get(0);
             assertThat(firstSave.getCref()).isEqualTo("CREF-001");
-            assertThat(firstSave.getCpf()).isEqualTo("11122233344");
+            assertThat(firstSave.getCpf()).isEqualTo("52998224725");
         }
     }
 
@@ -204,34 +255,36 @@ class RegistrationFlowsTest {
     class AcademiaOwnerFlow {
 
         @Test
-        @DisplayName("deve criar AcademiaDocument com dados informados pelo user")
+        @DisplayName("deve criar TenantDocument com dados informados pelo user e tipo ACADEMIA")
         void deveCriarAcademiaComDadosInformados() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("academia-xyz");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("academia-xyz");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("gym_owner", "GymPower");
             request.setRazaoSocial("GymPower LTDA");
-            request.setCnpj("12345678000199");
+            request.setCnpj("12345678000195");
             request.setTelefone("11999998888");
             registrationService.register(request);
 
-            var academiaCaptor = ArgumentCaptor.forClass(AcademiaDocument.class);
-            verify(academiaRepository).save(academiaCaptor.capture());
-            var savedAcademia = academiaCaptor.getValue();
+            var tenantCaptor = ArgumentCaptor.forClass(TenantDocument.class);
+            verify(tenantRepository).save(tenantCaptor.capture());
+            var savedTenant = tenantCaptor.getValue();
 
-            assertThat(savedAcademia.getNomeFantasia()).isEqualTo("GymPower");
-            assertThat(savedAcademia.getRazaoSocial()).isEqualTo("GymPower LTDA");
-            assertThat(savedAcademia.getCnpj()).isEqualTo("12345678000199");
-            assertThat(savedAcademia.getOwnerId()).isEqualTo("user-123");
+            assertThat(savedTenant.getType()).isEqualTo(TenantType.ACADEMIA);
+            assertThat(savedTenant.getName()).isEqualTo("GymPower");
+            assertThat(savedTenant.getRazaoSocial()).isEqualTo("GymPower LTDA");
+            assertThat(savedTenant.getDocumentNumber()).isEqualTo("12345678000195");
+            assertThat(savedTenant.getOwnerId()).isEqualTo("user-123");
+            assertThat(savedTenant.getSettings().isAllowStaffSharing()).isTrue();
         }
 
         @Test
-        @DisplayName("deve setar academiaIds no UserDocument")
+        @DisplayName("deve setar tenantIds no UserDocument")
         void deveSetarAcademiaIdsNoUser() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("academia-xyz");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("academia-xyz");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("gym_owner", "GymPower");
             registrationService.register(request);
@@ -240,15 +293,15 @@ class RegistrationFlowsTest {
             verify(userRepository, times(2)).save(userCaptor.capture());
 
             var secondSave = userCaptor.getAllValues().get(1);
-            assertThat(secondSave.getAcademiaIds()).contains("academia-xyz");
+            assertThat(secondSave.getTenantIds()).contains("academia-xyz");
         }
 
         @Test
         @DisplayName("deve setar academiaRoles com role_admin")
         void deveSetarAcademiaRolesComAdmin() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("academia-xyz");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("academia-xyz");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("gym_owner", "GymPower");
             registrationService.register(request);
@@ -263,11 +316,11 @@ class RegistrationFlowsTest {
         }
 
         @Test
-        @DisplayName("academiaPermissoes na resposta deve conter a academiaId como key")
+        @DisplayName("academiaPermissoes na resposta deve conter o tenantId como key")
         void deveRetornarPermissoesComAcademiaId() {
-            var academiaDoc = new AcademiaDocument();
-            academiaDoc.setId("academia-xyz");
-            when(academiaRepository.save(any())).thenReturn(academiaDoc);
+            var tenantDoc = new TenantDocument();
+            tenantDoc.setId("academia-xyz");
+            when(tenantRepository.save(any())).thenReturn(tenantDoc);
 
             var request = buildRequest("gym_owner", "GymPower");
             var response = registrationService.register(request);
@@ -285,7 +338,7 @@ class RegistrationFlowsTest {
     class InvitedUserFlow {
 
         @Test
-        @DisplayName("UserService.register deve setar academiaIds no UserDocument")
+        @DisplayName("UserService.register deve setar tenantIds no UserDocument")
         void deveSetarAcademiaIdsParaUserConvidado() {
             var academiaRoles = Map.of(
                 "existing-academia-id", Set.of(RoleInitializer.ROLE_EMPLOYEE_ID)
@@ -300,8 +353,6 @@ class RegistrationFlowsTest {
                     new RoleDocument(RoleInitializer.ROLE_EMPLOYEE_ID, "employee", null, Set.of())));
             when(mockPasswordEncoder.encode(any())).thenReturn("hashed-pw");
 
-            var docToReturn = new UserDocument();
-            docToReturn.setId("invited-user-456");
             when(mockUserRepo.save(any(UserDocument.class))).thenAnswer(inv -> {
                 UserDocument arg = inv.getArgument(0);
                 arg.setId("invited-user-456");
@@ -311,15 +362,15 @@ class RegistrationFlowsTest {
             var userService = new com.prosup.proinsight.service.UserService(
                     mockUserRepo, mockRoleRepo, mockPasswordEncoder);
 
-            var user = userService.register(
+            userService.register(
                     "trainer_jane", "jane@gym.com", "password123",
-                    academiaRoles, null, null);
+                    academiaRoles, null, TestDocumentGenerator.nextValidCpf());
 
             var userCaptor = ArgumentCaptor.forClass(UserDocument.class);
             verify(mockUserRepo).save(userCaptor.capture());
             var savedDoc = userCaptor.getValue();
 
-            assertThat(savedDoc.getAcademiaIds()).contains("existing-academia-id");
+            assertThat(savedDoc.getTenantIds()).contains("existing-academia-id");
             assertThat(savedDoc.getAcademiaRoles()).containsKey("existing-academia-id");
         }
 
@@ -339,8 +390,6 @@ class RegistrationFlowsTest {
                     new RoleDocument(RoleInitializer.ROLE_EMPLOYEE_ID, "employee", null, Set.of())));
             when(mockPasswordEncoder.encode(any())).thenReturn("hashed-pw");
 
-            var docToReturn = new UserDocument();
-            docToReturn.setId("invited-user-456");
             when(mockUserRepo.save(any(UserDocument.class))).thenAnswer(inv -> {
                 UserDocument arg = inv.getArgument(0);
                 arg.setId("invited-user-456");
@@ -350,20 +399,20 @@ class RegistrationFlowsTest {
             var userService = new com.prosup.proinsight.service.UserService(
                     mockUserRepo, mockRoleRepo, mockPasswordEncoder);
 
-            var user = userService.register(
+            userService.register(
                     "trainer_jane", "jane@gym.com", "password123",
-                    academiaRoles, "CREF-999", "55566677788");
+                    academiaRoles, "CREF-999", "529.982.247-25");
 
             var userCaptor = ArgumentCaptor.forClass(UserDocument.class);
             verify(mockUserRepo).save(userCaptor.capture());
             var savedDoc = userCaptor.getValue();
 
             assertThat(savedDoc.getCref()).isEqualTo("CREF-999");
-            assertThat(savedDoc.getCpf()).isEqualTo("55566677788");
+            assertThat(savedDoc.getCpf()).isEqualTo("52998224725");
         }
 
         @Test
-        @DisplayName("UserService.register deve setar academiaIds para múltiplas academias")
+        @DisplayName("UserService.register deve setar tenantIds para múltiplas academias")
         void deveSetarAcademiaIdsMultiplasAcademias() {
             var academiaRoles = Map.of(
                 "academia-a", Set.of(RoleInitializer.ROLE_ADMIN_ID),
@@ -390,13 +439,13 @@ class RegistrationFlowsTest {
 
             userService.register(
                     "multi_user", "multi@test.com", "password123",
-                    academiaRoles, null, null);
+                    academiaRoles, null, TestDocumentGenerator.nextValidCpf());
 
             var userCaptor = ArgumentCaptor.forClass(UserDocument.class);
             verify(mockUserRepo).save(userCaptor.capture());
             var savedDoc = userCaptor.getValue();
 
-            assertThat(savedDoc.getAcademiaIds()).containsExactlyInAnyOrder("academia-a", "academia-b");
+            assertThat(savedDoc.getTenantIds()).containsExactlyInAnyOrder("academia-a", "academia-b");
             assertThat(savedDoc.getAcademiaRoles()).containsKey("academia-a");
             assertThat(savedDoc.getAcademiaRoles()).containsKey("academia-b");
         }
@@ -421,7 +470,7 @@ class RegistrationFlowsTest {
                     IllegalArgumentException.class,
                     () -> userService.register(
                             "bad_user", "bad@test.com", "password123",
-                            academiaRoles, null, null));
+                            academiaRoles, null, TestDocumentGenerator.nextValidCpf()));
 
             assertThat(ex.getMessage()).contains("Role id not found: role_inexistente");
         }

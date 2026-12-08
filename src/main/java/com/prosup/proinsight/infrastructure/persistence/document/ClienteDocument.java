@@ -2,10 +2,12 @@ package com.prosup.proinsight.infrastructure.persistence.document;
 
 import com.prosup.proinsight.config.ScopedByAcademia;
 import com.prosup.proinsight.domain.model.Endereco;
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -14,7 +16,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Document(collection = "clientes")
-@CompoundIndex(name = "academia_cliente_idx", def = "{'academiaId': 1, 'fullName': 1}")
+@CompoundIndexes({
+        @CompoundIndex(name = "academia_cliente_idx", def = "{'academiaId': 1, 'fullName': 1}"),
+        @CompoundIndex(name = "academia_cpf_unique_idx", def = "{'academiaId': 1, 'cpf': 1}", unique = true, sparse = true)
+})
 @ScopedByAcademia
 public class ClienteDocument {
 
@@ -59,7 +64,7 @@ public class ClienteDocument {
         this.fullName = fullName;
         this.email = email;
         this.phone = phone;
-        this.cpf = cpf;
+        this.cpf = DocumentNumberUtils.normalizeDigits(cpf);
         this.dataNascimento = dataNascimento;
         this.sexo = sexo;
         this.endereco = endereco;
@@ -81,7 +86,7 @@ public class ClienteDocument {
     public void setPhone(String phone) { this.phone = phone; }
 
     public String getCpf() { return cpf; }
-    public void setCpf(String cpf) { this.cpf = cpf; }
+    public void setCpf(String cpf) { this.cpf = DocumentNumberUtils.normalizeDigits(cpf); }
 
     public LocalDate getDataNascimento() { return dataNascimento; }
     public void setDataNascimento(LocalDate dataNascimento) { this.dataNascimento = dataNascimento; }

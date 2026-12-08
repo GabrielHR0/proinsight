@@ -1,5 +1,6 @@
 package com.prosup.proinsight.security;
 
+import com.prosup.proinsight.domain.enums.Permissao;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import org.junit.jupiter.api.DisplayName;
@@ -7,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +21,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * headers e corpos de requisição.
  */
 class TenantIsolationSecurityIT extends SecurityITBase {
+
+    private String createAdminInAcademia(String userName, String email, String academiaId) {
+        Set<Permissao> nonSuperAdmin = EnumSet.allOf(Permissao.class);
+        nonSuperAdmin.remove(Permissao.SUPER_ADMIN);
+        String roleId = roleWith(academiaId, nonSuperAdmin);
+        return createUser(userName, email, Map.of(academiaId, Set.of(roleId)));
+    }
 
     private ClienteDocument cliente(String academiaId, String fullName) {
         return new ClienteDocument(
@@ -38,7 +48,7 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("GET /clientes/{id} com ID de cliente de OUTRA academia → 404 (não vaza)")
     void crossTenantRead_clienteAlheio_naoVaza() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
         clienteRepository.save(cliente(ACADEMIA_A, "Cliente A"));
         String idB = clienteRepository.save(cliente(ACADEMIA_B, "Cliente B")).getId();
         String token = login("admina@sec.com");
@@ -51,7 +61,7 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("PUT /clientes/{id} tentando mover para academia alheia → 403")
     void crossTenantWrite_moverParaAcademiaAlheia_forbidden() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
         String idA = clienteRepository.save(cliente(ACADEMIA_A, "Cliente A")).getId();
         String token = login("admina@sec.com");
 
@@ -73,7 +83,7 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("X-Academia-Id de academia à qual o usuário não pertence → 403")
     void headerAcademiaAlheia_forbidden() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
         String token = login("admina@sec.com");
 
         var response = getJson("/api/v1/clientes", bearer(token, ACADEMIA_B));
@@ -84,7 +94,7 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("Sem X-Academia-Id em endpoint scoped → 403")
     void semHeaderAcademia_forbidden() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
         String token = login("admina@sec.com");
 
         var response = getJson("/api/v1/clientes", bearer(token, null));
@@ -95,8 +105,8 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("GET /clientes com token da academia A vê APENAS clientes da academia A")
     void isolamentoCompleto_listagem() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
-        createUserInAcademia("adminb", "adminb@sec.com", ACADEMIA_B);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("adminb", "adminb@sec.com", ACADEMIA_B);
         clienteRepository.save(cliente(ACADEMIA_A, "Cliente A"));
         clienteRepository.save(cliente(ACADEMIA_B, "Cliente B"));
         String token = login("admina@sec.com");
@@ -110,8 +120,8 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("Dois usuários, cada um vê apenas seus próprios dados")
     void doisUsuarios_isolamento() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
-        createUserInAcademia("adminb", "adminb@sec.com", ACADEMIA_B);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("adminb", "adminb@sec.com", ACADEMIA_B);
         String idA = clienteRepository.save(cliente(ACADEMIA_A, "Cliente A")).getId();
         clienteRepository.save(cliente(ACADEMIA_B, "Cliente B"));
         String tokenA = login("admina@sec.com");
@@ -127,7 +137,7 @@ class TenantIsolationSecurityIT extends SecurityITBase {
     @Test
     @DisplayName("Token da academia A em endpoint de academia (GET /academias/{idB}) → 403")
     void crossTenant_academiaAlheia_forbidden() {
-        createUserInAcademia("admina", "admina@sec.com", ACADEMIA_A);
+        createAdminInAcademia("admina", "admina@sec.com", ACADEMIA_A);
         String idB = "academia-b-id-real";
         String token = login("admina@sec.com");
 

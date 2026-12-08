@@ -37,6 +37,8 @@ class PasswordResetServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private MongoTransactionExecutor transactionExecutor;
+    @Mock
+    private UserPermissionService userPermissionService;
 
     private PasswordResetService service;
 
@@ -47,7 +49,7 @@ class PasswordResetServiceTest {
         lenient().when(transactionExecutor.execute(any(Supplier.class)))
                 .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
         service = new PasswordResetService(tokenRepository, userRepository,
-                refreshTokenService, passwordEncoder, transactionExecutor, TTL_MS);
+                refreshTokenService, passwordEncoder, transactionExecutor, userPermissionService, TTL_MS);
     }
 
     @Test
@@ -98,8 +100,10 @@ class PasswordResetServiceTest {
         service.resetPassword("any-token", "NovaSenha@123");
 
         assertThat(user.getPassword()).isEqualTo("new-hash");
+        assertThat(user.getTokenValidAfter()).isNotNull();
         verify(userRepository).save(user);
         verify(refreshTokenService).revokeAllByUserId("u1");
+        verify(userPermissionService).evict("u1");
     }
 
     @Test

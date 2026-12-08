@@ -16,6 +16,7 @@
 2. **Teste unitário não é gate de módulo.** Unitários continuam sendo executados no gate final, mas a aceitação usa:
    - testes de integração reais (`*IT`) contra MongoDB real;
    - testes E2E (`*E2EIT`) contra HTTP real;
+   - `scripts/live-validation/run_validation.py` executado ao vivo;
    - `scripts/security-probe/probe.py` executado ao vivo;
    - cenário manual executado e confirmado por você.
 3. **Nenhum commit com árvore suja de outro módulo.** O recorte do módulo será isolado com staging por trechos e `git stash --keep-index -u` durante a validação.
@@ -33,13 +34,32 @@ docker compose -f docker/docker-compose.yml ps
 $env:SPRING_PROFILES_ACTIVE = "local"
 ```
 
-Para o probe, exportar localmente (nunca versionar):
+Para o probe e o harness live, exportar localmente (nunca versionar):
 
 ```powershell
 $env:PROINSIGHT_ADMIN_EMAIL = "admin@proinsight.com"
 $env:PROINSIGHT_ADMIN_PASSWORD = "<senha-local>"
+$env:PROINSIGHT_CAPTCHA_TOKEN = "dev-captcha-ok"
 $env:JWT_SECRET = "<jwt-secret-local>"
 ```
+
+### 1.2 Harness live reutilizável
+
+`scripts/live-validation/` é a base black-box compartilhada por M01–M09. Ele usa
+HTTP real, atores isolados, CPF/CNPJ válidos, checks e relatório JSON. Cada
+módulo adiciona um cenário e reutiliza `lv_harness.py`; o relatório fica em
+`target/validation/Mxx/live.json`.
+
+```powershell
+python scripts/live-validation/run_validation.py `
+  --scenario m01 `
+  --base http://localhost:8080 `
+  --report target/validation/M01/live.json
+```
+
+Resultado da primeira execução do M01: **62 PASS, 0 FAIL, 1 WARN** (compra sem
+cobrança, dívida #31). O harness e o cenário M01 entram no commit M01 para ficarem
+disponíveis aos módulos seguintes.
 
 ---
 
@@ -126,7 +146,16 @@ O `A17` só será aceito como skip no baseline. No módulo de API keys ele preci
 - Migração de dados e base de validação:
   - `IndexInitializer`;
   - `E2ETestBase` mínimo necessário para autenticação/tenant;
-  - `TestDocumentGenerator`.
+  - `TestDocumentGenerator`;
+  - `scripts/live-validation/` (harness compartilhado e cenário `m01`).
+- Dependências transversais incorporadas ao recorte compilável:
+  - `api/pagination/`, `PageResponse` e testes, pois `TenantController` e
+    `PlanController` já os consomem;
+  - captcha (`CaptchaProperties`, `CaptchaService`, filtros e configuração),
+    pois `AuthController` e `SecurityConfig` já o referenciam.
+  - Esses trechos também serão validados em M06/M07 pelos comportamentos
+    específicos; se o staging provar que não podem ser isolados sem quebrar o
+    build, os módulos serão agrupados conforme a regra 4.
 
 **Testes reais**
 - ITs focados: `AuthIntegrationIT`, `AuthorizationFlowsIT`, `AutorizacaoFluxosIT`, `TenantIsolationIT`, `SystemIT`, `TransactionRollbackIT`.
@@ -318,6 +347,7 @@ O `A17` só será aceito como skip no baseline. No módulo de API keys ele preci
 
 **Escopo principal**
 - `scripts/security-probe/` (código-fonte `probe.py`, baseline e instruções; excluir `__pycache__`, `threaddump.txt` e artefatos locais);
+- evolução dos cenários de `scripts/live-validation/` para os demais módulos;
 - suítes `src/test/java/com/prosup/proinsight/e2e/`;
 - `SecurityITBase`, `E2ETestBase` (parte final de helpers);
 - `testutil/`;
@@ -389,6 +419,7 @@ Usar staging por trechos (`git add -p`) para os arquivos abaixo. Cada trecho per
 | `AvaliacaoService.java` | quota/transação/tenant → M05 |
 | `E2ETestBase.java` | helpers base → M01; helpers de planos/tenants/convites/avaliações → módulos correspondentes |
 | `probe.py` | harness e ajustes de captcha → M06/M08; paginação → M07 |
+| `scripts/live-validation/` | harness base e cenário `m01` → M01; cenários seguintes → módulos correspondentes |
 | `application*.properties` | captcha → M06; Mongo/backpressure/observabilidade → M02; demais → módulo correspondente |
 
 Se o staging parcial não produzir um recorte compilável, o módulo seguinte será incorporado ao commit anterior. **Não será usado `git checkout --`, `git reset --hard` ou qualquer comando destrutivo durante o processo.**

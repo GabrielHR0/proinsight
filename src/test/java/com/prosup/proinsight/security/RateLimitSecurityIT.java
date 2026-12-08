@@ -26,17 +26,43 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RateLimitSecurityIT extends SecurityITBase {
 
     @Test
-    @DisplayName("6 tentativas de login com senha errada → 429 na excedência")
-    void loginRateLimit_429() {
+    @DisplayName("11 tentativas de login com senha errada → 428 + captcha obrigatório (sem espera)")
+    void loginRateLimit_captchaRequired() {
         createUserInAcademia("v1timad", "v1timad@sec.com", ACADEMIA_A);
 
         ResponseEntity<Map> last = null;
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i <= com.prosup.proinsight.service.RateLimitService.MAX_ATTEMPTS; i++) {
             last = attemptLogin("v1timad@sec.com", "SenhaErrada!");
         }
 
         assertThat(last).isNotNull();
-        assertThat(last.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(last.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
+        assertThat(last.getHeaders().getContentType().toString()).startsWith("application/problem+json");
+        assertThat(last.getHeaders().getFirst("X-Captcha-Required")).isEqualTo("true");
+        assertThat(last.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
+        assertThat(last.getHeaders().getCacheControl()).contains("no-store");
+    }
+
+    @Test
+    @DisplayName("Múltiplos 400 de validação em /register não bloqueiam /register nem /login ou /refresh")
+    void registerValidation400_doesNotExhaustLoginOrRefresh() {
+        createUserWithAcademia("isolated@sec.com", ACADEMIA_A);
+
+        var regHeaders = new HttpHeaders();
+        regHeaders.setContentType(MediaType.APPLICATION_JSON);
+        for (int i = 0; i < 8; i++) {
+            var regReq = new HttpEntity<>(Map.of("email", "bad"), regHeaders);
+            var regResp = restTemplate.exchange("/api/v1/auth/register", HttpMethod.POST, regReq, Map.class);
+            assertThat(regResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        var loginResp = attemptLogin("isolated@sec.com", SecurityITBase.PW);
+        assertThat(loginResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String refreshToken = (String) loginResp.getBody().get("refreshToken");
+        var refreshReq = new HttpEntity<>(Map.of("refreshToken", refreshToken), regHeaders);
+        var refreshResp = restTemplate.exchange("/api/v1/auth/refresh", HttpMethod.POST, refreshReq, Map.class);
+        assertThat(refreshResp.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -69,6 +95,9 @@ class RateLimitSecurityIT extends SecurityITBase {
 
         assertThat(last).isNotNull();
         assertThat(last.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(last.getHeaders().getContentType().toString()).startsWith("application/problem+json");
+        assertThat(last.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("60");
+        assertThat(last.getHeaders().getCacheControl()).contains("no-store");
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.prosup.proinsight.infrastructure.persistence.repository.PasswordReset
 import com.prosup.proinsight.infrastructure.persistence.repository.RefreshTokenRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.RoleRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +28,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -228,7 +230,7 @@ class AuthIntegrationIT {
     }
 
     @Test
-    @DisplayName("POST /api/v1/auth/refresh → refresh token reutilizado → 400 (já revogado)")
+    @DisplayName("POST /api/v1/auth/refresh → refresh token reutilizado → 401 e revoga família")
     void refresh_tokenReutilizado() {
         seed();
         var loginResp = login("admin@test.com", PW);
@@ -241,16 +243,19 @@ class AuthIntegrationIT {
         var response = restTemplate.postForEntity("/api/v1/auth/refresh",
                 Map.of("refreshToken", refreshToken), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
+        assertThat(refreshTokenRepository.count()).isZero();
     }
 
     @Test
-    @DisplayName("POST /api/v1/auth/refresh → refresh token inválido → 400")
+    @DisplayName("POST /api/v1/auth/refresh → refresh token inválido → 401")
     void refresh_tokenInvalido() {
         var response = restTemplate.postForEntity("/api/v1/auth/refresh",
                 Map.of("refreshToken", "id-que-nao-existe"), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     // ─── GET /api/v1/auth/me ────────────────────────────────────────────────────
@@ -274,32 +279,35 @@ class AuthIntegrationIT {
     }
 
     @Test
-    @DisplayName("GET /api/v1/auth/me → não autenticado → 403")
+    @DisplayName("GET /api/v1/auth/me → não autenticado → 401")
     void me_naoAutenticado() {
         var response = restTemplate.getForEntity("/api/v1/auth/me", Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
-    @DisplayName("GET /api/v1/auth/me → token inválido → 403")
+    @DisplayName("GET /api/v1/auth/me → token inválido → 401")
     void me_tokenInvalido() {
         var response = restTemplate.exchange(
                 "/api/v1/auth/me", HttpMethod.GET, bearerHeader("token.invalido"), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     // ─── Controle de acesso (@PreAuthorize) ──────────────────────────────────
 
     @Test
-    @DisplayName("@PreAuthorize → sem token → 403")
+    @DisplayName("@PreAuthorize → sem token → 401")
     void preAuthorize_semToken() {
         seed();
 
         var response = restTemplate.getForEntity("/api/v1/avaliacoes/protocolos", Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
@@ -312,7 +320,7 @@ class AuthIntegrationIT {
 
         var response = restTemplate.exchange(
                 "/api/v1/avaliacoes/protocolos", HttpMethod.GET,
-                bearerHeader(token, ACADEMIA_A), List.class);
+                bearerHeader(token, ACADEMIA_A), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
@@ -333,6 +341,7 @@ class AuthIntegrationIT {
                 "userName", "new-user",
                 "email", "new@test.com",
                 "password", "StrongPass@123",
+                "cpf", TestDocumentGenerator.nextValidCpf(),
                 "academiaRoles", Map.of(ACADEMIA_A, Set.of(roleClientReaderId))
         ), headers);
 
@@ -360,17 +369,19 @@ class AuthIntegrationIT {
     // ─── Rate limiting ───────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Rate limiting → 5 falhas → 6ª requisição 429")
+    @DisplayName("Rate limiting → 10 falhas → 11ª requisição exige captcha (428), sem espera")
     void rateLimit_limiteDeTentativas() {
         seed();
 
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < com.prosup.proinsight.service.RateLimitService.MAX_ATTEMPTS; i++) {
             var r = login("nao-existe@test.com", "senha-errada");
             assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         }
 
         var response = login("nao-existe@test.com", "senha-errada");
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
+        assertThat(response.getHeaders().getFirst("X-Captcha-Required")).isEqualTo("true");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
     }
 
     // ─── Troca de senha ─────────────────────────────────────────────────────
@@ -491,17 +502,18 @@ class AuthIntegrationIT {
     // ─── Rate limit por identidade ──────────────────────────────────────────
 
     @Test
-    @DisplayName("Rate limit por identidade → 5 falhas com IP resetado → 6ª 429")
+    @DisplayName("Rate limit por identidade → 10 falhas com IP resetado → 11ª exige captcha")
     void rateLimit_identidadeLogin() {
         seed();
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < com.prosup.proinsight.service.RateLimitService.MAX_ATTEMPTS; i++) {
             rateLimiter.reset();
             var r = login("admin@test.com", "senha-errada");
             assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         }
         rateLimiter.reset();
         var response = login("admin@test.com", "senha-errada");
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
+        assertThat(response.getHeaders().getFirst("X-Captcha-Required")).isEqualTo("true");
     }
 
     @Test
@@ -525,7 +537,182 @@ class AuthIntegrationIT {
                 "/api/v1/auth/refresh",
                 Map.of("refreshToken", refreshToken), Map.class);
 
-        assertThat(refreshOld.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refreshOld.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(refreshOld.getHeaders().getContentType().toString()).startsWith("application/problem+json");
+    }
+
+    @Test
+    @DisplayName("Refresh reuse detection: replay de R1 revoga R2 e retorna 401 para ambos")
+    void refresh_reusoDeTokenRevogado_revogaFamiliaInteiraERetorna401() {
+        seed();
+        var loginResp = login("admin@test.com", PW);
+        String r1 = (String) loginResp.getBody().get("refreshToken");
+
+        var rotateResp = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", r1), Map.class);
+        assertThat(rotateResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        String r2 = (String) rotateResp.getBody().get("refreshToken");
+
+        var replayResp = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", r1), Map.class);
+        assertThat(replayResp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        var r2Resp = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", r2), Map.class);
+        assertThat(r2Resp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(refreshTokenRepository.count()).isZero();
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/refresh → usuário desativado → 401")
+    void refresh_usuarioDesativado_retorna401() {
+        seed();
+        var loginResp = login("admin@test.com", PW);
+        String refreshToken = (String) loginResp.getBody().get("refreshToken");
+
+        UserDocument doc = userRepository.findById(adminUserId).orElseThrow();
+        doc.setActive(false);
+        userRepository.save(doc);
+
+        var response = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", refreshToken), Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/auth/refresh → usuário bloqueado → 401")
+    void refresh_usuarioBloqueado_retorna401() {
+        seed();
+        var loginResp = login("admin@test.com", PW);
+        String refreshToken = (String) loginResp.getBody().get("refreshToken");
+
+        UserDocument doc = userRepository.findById(adminUserId).orElseThrow();
+        doc.setLockedUntil(Instant.now().plusSeconds(900));
+        userRepository.save(doc);
+
+        var response = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", refreshToken), Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Desativar usuário via /admin/users/{id}/toggle-active evicta cache JWT (401 imediato) e revoga refresh")
+    void desativarUsuarioViaAdmin_evictaCacheERevogaRefresh() {
+        seed();
+        String limitedId = userRepository.findByEmail("limited@test.com").orElseThrow().getId();
+        var limitedLogin = login("limited@test.com", PW);
+        String limitedToken = (String) limitedLogin.getBody().get("token");
+        String limitedRefresh = (String) limitedLogin.getBody().get("refreshToken");
+
+        var okBefore = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(okBefore.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String superToken = (String) login("admin@test.com", PW).getBody().get("token");
+        var toggleResp = restTemplate.exchange(
+                "/api/v1/admin/users/" + limitedId + "/toggle-active",
+                HttpMethod.PATCH,
+                bearerHeader(superToken, ACADEMIA_A),
+                Map.class);
+        assertThat(toggleResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(toggleResp.getBody().get("active")).isEqualTo(false);
+
+        var afterDeactivate = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(afterDeactivate.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        var refreshAfter = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", limitedRefresh), Map.class);
+        assertThat(refreshAfter.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Desativar usuário via /sys-mgmt/v1/users/{id}/toggle-active evicta cache JWT (401 imediato) e revoga refresh")
+    void desativarUsuarioViaSysMgmt_evictaCacheERevogaRefresh() {
+        seed();
+        String limitedId = userRepository.findByEmail("limited@test.com").orElseThrow().getId();
+        var limitedLogin = login("limited@test.com", PW);
+        String limitedToken = (String) limitedLogin.getBody().get("token");
+        String limitedRefresh = (String) limitedLogin.getBody().get("refreshToken");
+
+        var okBefore = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(okBefore.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        String superToken = (String) login("admin@test.com", PW).getBody().get("token");
+        var toggleResp = restTemplate.exchange(
+                "/api/v1/sys-mgmt/v1/users/" + limitedId + "/toggle-active",
+                HttpMethod.PATCH,
+                bearerHeader(superToken, ACADEMIA_A),
+                Map.class);
+        assertThat(toggleResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(toggleResp.getBody().get("active")).isEqualTo(false);
+
+        var afterDeactivate = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(afterDeactivate.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        var refreshAfter = restTemplate.postForEntity(
+                "/api/v1/auth/refresh", Map.of("refreshToken", limitedRefresh), Map.class);
+        assertThat(refreshAfter.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("resetPassword evicta cache de permissões do usuário")
+    void resetPassword_evictaCachePermission() {
+        seed();
+        var loginResp = login("limited@test.com", PW);
+        String limitedToken = (String) loginResp.getBody().get("token");
+
+        var warmCache = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(warmCache.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Simula alteração de status no banco sem evict direto; resetPassword deve evictar o cache.
+        UserDocument limitedDoc = userRepository.findByEmail("limited@test.com").orElseThrow();
+        limitedDoc.setAcademiaRoles(Map.of());
+        userRepository.save(limitedDoc);
+
+        restTemplate.postForEntity(
+                "/api/v1/auth/forgot-password",
+                Map.of("email", "limited@test.com"), Map.class);
+        String resetToken = captureResetToken("limited@test.com");
+        var resetResp = restTemplate.postForEntity(
+                "/api/v1/auth/reset-password",
+                Map.of("token", resetToken, "newPassword", "Resetada@123"),
+                Void.class);
+        assertThat(resetResp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        var afterReset = restTemplate.exchange(
+                "/api/v1/clientes", HttpMethod.GET, bearerHeader(limitedToken, ACADEMIA_A), Map.class);
+        assertThat(afterReset.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+        var freshLogin = login("limited@test.com", "Resetada@123");
+        assertThat(freshLogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/auth/me/password → captcha exigido após 10 tentativas com senha atual incorreta")
+    void changePassword_rateLimitProtection() {
+        seed();
+        var loginResp = login("admin@test.com", PW);
+        String token = (String) loginResp.getBody().get("token");
+
+        int max = com.prosup.proinsight.service.RateLimitService.MAX_ATTEMPTS;
+        for (int i = 0; i < max; i++) {
+            var r = restTemplate.exchange(
+                    "/api/v1/auth/me/password", HttpMethod.PUT,
+                    bearerJsonHeader(token, Map.of("currentPassword", "wrong-" + i, "newPassword", "NovaSenha@123")),
+                    Map.class);
+            assertThat(r.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+
+        var blocked = restTemplate.exchange(
+                "/api/v1/auth/me/password", HttpMethod.PUT,
+                bearerJsonHeader(token, Map.of("currentPassword", "wrong-final", "newPassword", "NovaSenha@123")),
+                Map.class);
+        assertThat(blocked.getStatusCode()).isEqualTo(HttpStatus.PRECONDITION_REQUIRED);
+        assertThat(blocked.getHeaders().getFirst("X-Captcha-Required")).isEqualTo("true");
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────────

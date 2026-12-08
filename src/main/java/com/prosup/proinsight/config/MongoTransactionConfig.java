@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.data.mongodb.MongoTransactionManager;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * Habilita transações multi-documento do MongoDB.
  *
@@ -22,8 +24,9 @@ public class MongoTransactionConfig {
     public MongoTransactionManager transactionManager(MongoDatabaseFactory databaseFactory) {
         TransactionOptions options = TransactionOptions.builder()
                 .readConcern(ReadConcern.MAJORITY)
-                .writeConcern(WriteConcern.MAJORITY)
+                .writeConcern(WriteConcern.MAJORITY.withWTimeout(5, TimeUnit.SECONDS))
                 .readPreference(ReadPreference.primary())
+                .maxCommitTime(5L, TimeUnit.SECONDS)
                 .build();
         return new MongoTransactionManager(databaseFactory, options);
     }

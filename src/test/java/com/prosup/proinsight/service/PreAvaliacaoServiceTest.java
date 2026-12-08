@@ -1,6 +1,7 @@
 package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.response.DadosPreAvaliacaoResponse;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
@@ -8,22 +9,28 @@ import com.prosup.proinsight.infrastructure.persistence.repository.ClienteReposi
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import org.bson.Document;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -40,6 +47,11 @@ class PreAvaliacaoServiceTest {
 
     @InjectMocks
     private PreAvaliacaoService service;
+
+    @AfterEach
+    void clearTenantContext() {
+        TenantContext.clear();
+    }
 
     @Test
     void shouldReturnImcProtocolIdFromBackend() {
@@ -85,5 +97,42 @@ class PreAvaliacaoServiceTest {
 
         assertThat(resposta.getProtocoloImcId()).isNull();
         assertThat(resposta.getPesoKg()).isNull();
+    }
+
+    @Test
+    void shouldFailClosedInHttpWhenTenantContextIsMissing() {
+        TenantContext.setInHttpRequest(true);
+
+        assertThatThrownBy(() -> service.buscarDados("cliente-1", "protocolo_vo2max_esteira_incremental"))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void shouldDelegateToClienteServiceAndScopeMongoQueryWhenTenantContextIsSet() {
+        ClienteService mockClienteService = mock(ClienteService.class);
+        service.setClienteService(mockClienteService);
+        TenantContext.setInHttpRequest(true);
+        TenantContext.setAcademiaId("acad-1");
+
+        var cliente = new ClienteDocument();
+        cliente.setId("cliente-1");
+        cliente.setAcademiaId("acad-1");
+        cliente.setSexo(Sexo.MASCULINO);
+        when(mockClienteService.validarAcessoCliente("cliente-1")).thenReturn(cliente);
+
+        var protocoloImc = new ProtocoloAvaliacaoDocument(
+                "protocolo_imc_oms", "IMC - OMS", "IMC", true,
+                Protocolo.IMC, "IMC", "classificacao_imc_oms"
+        );
+        when(protocoloRepository.findFirstByCategoria("IMC")).thenReturn(Optional.of(protocoloImc));
+        when(mongoTemplate.findOne(any(Query.class), eq(Document.class), eq("avaliacoesFisicas")))
+                .thenReturn(null);
+
+        service.buscarDados("cliente-1", "protocolo_vo2max_esteira_incremental");
+
+        verify(mockClienteService).validarAcessoCliente("cliente-1");
+        ArgumentCaptor<Query> queryCaptor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).findOne(queryCaptor.capture(), eq(Document.class), eq("avaliacoesFisicas"));
+        assertThat(queryCaptor.getValue().getQueryObject().getString("academiaId")).isEqualTo("acad-1");
     }
 }

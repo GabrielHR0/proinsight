@@ -9,5 +9,15 @@ public record MeResponse(
         String userName,
         String email,
         Map<String, List<String>> academiaPermissoes,
-        Set<String> academiaIds) {
+        Set<String> academiaIds,
+        String cref,
+        String cpf) {
+
+    public MeResponse(String userId,
+                      String userName,
+                      String email,
+                      Map<String, List<String>> academiaPermissoes,
+                      Set<String> academiaIds) {
+        this(userId, userName, email, academiaPermissoes, academiaIds, null, null);
+    }
 }

@@ -3,6 +3,7 @@ package com.prosup.proinsight.service.handler;
 import com.prosup.proinsight.api.dto.request.AvaliacaoFuncionalRequest;
 import com.prosup.proinsight.api.dto.response.AvaliacaoFuncionalResponse;
 import com.prosup.proinsight.api.handler.AvaliacaoFuncionalException;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.DadosAvaliacao;
 import com.prosup.proinsight.domain.enums.MedicaoTipo;
 import com.prosup.proinsight.domain.enums.Sexo;
@@ -30,6 +31,9 @@ import com.prosup.proinsight.infrastructure.persistence.repository.ClienteReposi
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
 import com.prosup.proinsight.service.AvaliacaoService;
+import com.prosup.proinsight.service.ClienteService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -56,6 +60,14 @@ public class AvaliacaoFuncionalHandler {
     private final AvaliacaoService avaliacaoService;
     private final ClienteRepository clienteRepository;
 
+    @Autowired(required = false)
+    @Lazy
+    private ClienteService clienteService;
+
+    public void setClienteService(ClienteService clienteService) {
+        this.clienteService = clienteService;
+    }
+
     public AvaliacaoFuncionalHandler(
         ProtocoloAvaliacaoRepository protocoloRepository,
         TabelaClassificacaoRepository tabelaClassificacaoRepository,
@@ -77,6 +89,13 @@ public class AvaliacaoFuncionalHandler {
     }
 
     public AvaliacaoFuncionalResponse processar(AvaliacaoFuncionalRequest request) {
+        Optional<ClienteDocument> scopedCliente = Optional.empty();
+        if (clienteService != null && request.clienteId() != null
+                && (TenantContext.isInHttpRequest()
+                    || (TenantContext.getAcademiaId() != null && !TenantContext.getAcademiaId().isBlank()))) {
+            scopedCliente = Optional.of(clienteService.validarAcessoCliente(request.clienteId()));
+        }
+
         var protocolo = protocoloRepository.findById(request.protocoloId())
             .orElseThrow(() -> new NoSuchElementException("Protocolo não encontrado: " + request.protocoloId()));
 
@@ -101,9 +120,11 @@ public class AvaliacaoFuncionalHandler {
         }
 
         Integer idade = request.idade();
-        var clienteOpt = request.clienteId() != null
-            ? clienteRepository.findById(request.clienteId())
-            : Optional.<ClienteDocument>empty();
+        var clienteOpt = scopedCliente.isPresent()
+            ? scopedCliente
+            : (request.clienteId() != null
+                    ? clienteRepository.findById(request.clienteId())
+                    : Optional.<ClienteDocument>empty());
 
         if (idade == null && clienteOpt.isPresent() && clienteOpt.get().getDataNascimento() != null) {
             idade = Period.between(clienteOpt.get().getDataNascimento(), LocalDate.now()).getYears();

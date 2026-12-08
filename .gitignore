@@ -43,6 +43,8 @@ build/
 logs/
 
 ### tooling ###
+__pycache__/
+*.py[cod]
 .opencode/
 .mimocode/
 .playwright-mcp/

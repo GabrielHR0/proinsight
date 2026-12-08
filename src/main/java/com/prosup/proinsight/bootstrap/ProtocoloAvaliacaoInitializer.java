@@ -10,6 +10,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.util.Objects;
+
 @Component
 public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
 
@@ -61,7 +63,7 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
         doc.setTempoMinimoSegundos(720);
         doc.setTempoMaximoSegundos(720);
         doc.setEquipamentoNecessario("Cronômetro, marca de distância");
-        repository.save(doc);
+        saveIfChanged(doc);
     }
 
     private void criarEsteiraIncremental() {
@@ -74,7 +76,7 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
         doc.setTempoMinimoSegundos(180);
         doc.setTempoMaximoSegundos(1200);
         doc.setEquipamentoNecessario("Esteira com controle de velocidade");
-        repository.save(doc);
+        saveIfChanged(doc);
     }
 
     private void criarImc() {
@@ -85,7 +87,7 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
         doc.setCalculadora("IMC = peso_kg / altura_m²");
         doc.setUnidadeMedida("kg/m²");
         doc.setEquipamentoNecessario("Balança calibrada, estadiômetro");
-        repository.save(doc);
+        saveIfChanged(doc);
     }
 
     private void criarAvaliacaoFuncionalIdoso() {
@@ -136,21 +138,47 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
             TesteFuncionalTipo.ALCANCAR_COSTAS.name(), tabelaProperties.getFullertonAlcancarCostasId(),
             TesteFuncionalTipo.LEVANTAR_CAMINHAR_2M5.name(), tabelaProperties.getFullertonLevantarCaminharId()
         ));
-        repository.save(doc);
+        saveIfChanged(doc);
     }
 
     private ProtocoloAvaliacaoDocument criarBasico(String id, String nome, String categoria,
                                                     Boolean padrao, Protocolo protocolo,
                                                     String strategyKey, String tabelaClassificacaoId) {
-        if (repository.existsById(id)) {
-            log.info("Protocolo '{}' já existe: {}", nome, id);
-            var doc = repository.findById(id).orElseThrow();
-            doc.setProtocolo(protocolo);
-            doc.setStrategyKey(strategyKey);
-            doc.setTabelaClassificacaoId(tabelaClassificacaoId);
-            return doc;
-        }
         return new ProtocoloAvaliacaoDocument(id, nome, categoria, padrao,
                 protocolo, strategyKey, tabelaClassificacaoId);
+    }
+
+    private void saveIfChanged(ProtocoloAvaliacaoDocument candidate) {
+        var existingOpt = repository.findById(candidate.getId());
+        if (existingOpt.isPresent()) {
+            var existing = existingOpt.get();
+            if (isSameProtocolo(existing, candidate)) {
+                log.info("Protocolo '{}' sem alterações: {}", candidate.getNome(), candidate.getId());
+                return;
+            }
+            candidate.setCreatedAt(existing.getCreatedAt());
+        }
+        repository.save(candidate);
+    }
+
+    private static boolean isSameProtocolo(ProtocoloAvaliacaoDocument a, ProtocoloAvaliacaoDocument b) {
+        return Objects.equals(a.getId(), b.getId())
+                && Objects.equals(a.getNome(), b.getNome())
+                && Objects.equals(a.getCategoria(), b.getCategoria())
+                && Objects.equals(a.getPadrao(), b.getPadrao())
+                && a.getProtocolo() == b.getProtocolo()
+                && Objects.equals(a.getStrategyKey(), b.getStrategyKey())
+                && Objects.equals(a.getTabelaClassificacaoId(), b.getTabelaClassificacaoId())
+                && Objects.equals(a.getTabelasPorTeste(), b.getTabelasPorTeste())
+                && Objects.equals(a.getDescricao(), b.getDescricao())
+                && Objects.equals(a.getComoRealizar(), b.getComoRealizar())
+                && Objects.equals(a.getCalculadora(), b.getCalculadora())
+                && Objects.equals(a.getReferenciaBibliografica(), b.getReferenciaBibliografica())
+                && Objects.equals(a.getUnidadeMedida(), b.getUnidadeMedida())
+                && Objects.equals(a.getTempoMinimoSegundos(), b.getTempoMinimoSegundos())
+                && Objects.equals(a.getTempoMaximoSegundos(), b.getTempoMaximoSegundos())
+                && Objects.equals(a.getEquipamentoNecessario(), b.getEquipamentoNecessario())
+                && Objects.equals(a.getCriteriosExclusao(), b.getCriteriosExclusao())
+                && Objects.equals(a.getObservacoes(), b.getObservacoes());
     }
 }

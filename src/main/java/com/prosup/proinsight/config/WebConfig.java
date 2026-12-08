@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.HandlerTypePredicate;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -17,15 +18,24 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final CorsProperties corsProperties;
+    private final SysManagementAccessInterceptor sysManagementAccessInterceptor;
 
-    public WebConfig(CorsProperties corsProperties) {
+    public WebConfig(CorsProperties corsProperties,
+                     SysManagementAccessInterceptor sysManagementAccessInterceptor) {
         this.corsProperties = corsProperties;
+        this.sysManagementAccessInterceptor = sysManagementAccessInterceptor;
     }
 
     @Override
     public void configurePathMatch(PathMatchConfigurer configurer) {
         configurer.addPathPrefix("/api/v1",
                 HandlerTypePredicate.forBasePackage("com.prosup.proinsight.api.controller.api.v1"));
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(sysManagementAccessInterceptor)
+                .addPathPatterns("/api/v1/sys-mgmt/**", "/sys-mgmt/**");
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.prosup.proinsight.infrastructure.persistence.document.composite;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 public abstract class PersistedComposite implements PersistedComponent {
 
@@ -25,5 +26,18 @@ public abstract class PersistedComposite implements PersistedComponent {
 
     public void setComponentes(List<PersistedComponent> componentes) {
         this.componentes = componentes == null ? new ArrayList<>() : new ArrayList<>(componentes);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        PersistedComposite that = (PersistedComposite) o;
+        return Objects.equals(componentes, that.componentes);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getClass(), componentes);
     }
 }

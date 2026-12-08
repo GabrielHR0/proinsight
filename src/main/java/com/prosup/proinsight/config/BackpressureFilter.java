@@ -58,7 +58,7 @@ public class BackpressureFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = PublicEndpointMatcher.extractPath(request);
         return !properties.isEnabled()
                 || "OPTIONS".equalsIgnoreCase(request.getMethod())
                 || path.startsWith("/actuator");
@@ -69,7 +69,7 @@ public class BackpressureFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
-        boolean authRequest = AUTH_PATHS.contains(request.getRequestURI());
+        boolean authRequest = AUTH_PATHS.contains(PublicEndpointMatcher.extractPath(request));
 
         Semaphore authPermit = null;
         Semaphore globalPermit = null;

@@ -9,10 +9,12 @@ import com.prosup.proinsight.infrastructure.persistence.repository.RoleRepositor
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -34,7 +36,9 @@ public class UserPermissionService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
 
-    private final Cache<String, Map<String, Set<Permissao>>> cache = Caffeine.newBuilder()
+    private record UserAuthState(Map<String, Set<Permissao>> academiaPermissoes, Instant tokenValidAfter) {}
+
+    private final Cache<String, UserAuthState> cache = Caffeine.newBuilder()
             .expireAfterWrite(CACHE_TTL)
             .maximumSize(10_000)
             .build();
@@ -45,19 +49,29 @@ public class UserPermissionService {
     }
 
     public Map<String, Set<Permissao>> loadAcademiaPermissoes(String userId) {
-        return cache.get(userId, this::fetch);
+        return cache.get(userId, this::fetch).academiaPermissoes();
+    }
+
+    public Instant getTokenValidAfter(String userId) {
+        return cache.get(userId, this::fetch).tokenValidAfter();
     }
 
     public void evict(String userId) {
-        cache.invalidate(userId);
+        if (userId != null) {
+            cache.invalidate(userId);
+        }
     }
 
-    private Map<String, Set<Permissao>> fetch(String userId) {
+    private UserAuthState fetch(String userId) {
         UserDocument doc = userRepository.findById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
         if (!doc.isActive()) {
             log.warn("[PERM] Usuário inativo: userId={}", userId);
             throw new UsernameNotFoundException("User not found: " + userId);
+        }
+        if (doc.getLockedUntil() != null && doc.getLockedUntil().isAfter(Instant.now())) {
+            log.warn("[PERM] Usuário bloqueado: userId={}", userId);
+            throw new LockedException("User account is locked: " + userId);
         }
         Map<String, Set<Permissao>> result = buildAcademiaPermissoes(doc);
         log.debug("[PERM] Permissões carregadas do banco: userId={}, academiaIds={}, roles={}, permissoes={}",
@@ -68,7 +82,7 @@ public class UserPermissionService {
                         .collect(java.util.stream.Collectors.toMap(
                                 Map.Entry::getKey,
                                 e -> e.getValue().stream().map(Enum::name).toList())));
-        return result;
+        return new UserAuthState(result, doc.getTokenValidAfter());
     }
 
     private Map<String, Set<Permissao>> buildAcademiaPermissoes(UserDocument doc) {

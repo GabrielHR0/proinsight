@@ -34,6 +34,8 @@ class PasswordChangeServiceTest {
     private PasswordEncoder passwordEncoder;
     @Mock
     private MongoTransactionExecutor transactionExecutor;
+    @Mock
+    private UserPermissionService userPermissionService;
 
     private PasswordChangeService service;
 
@@ -42,11 +44,11 @@ class PasswordChangeServiceTest {
         lenient().when(transactionExecutor.execute(any(Supplier.class)))
                 .thenAnswer(invocation -> ((Supplier<?>) invocation.getArgument(0)).get());
         service = new PasswordChangeService(
-                userRepository, refreshTokenService, passwordEncoder, transactionExecutor);
+                userRepository, refreshTokenService, passwordEncoder, transactionExecutor, userPermissionService);
     }
 
     @Test
-    @DisplayName("changes the password and revokes refresh tokens inside the transaction")
+    @DisplayName("changes the password, revokes refresh tokens inside tx and evicts cache")
     void changesPasswordSuccessfully() {
         UserDocument user = new UserDocument();
         user.setId("u1");
@@ -58,8 +60,10 @@ class PasswordChangeServiceTest {
         service.changePassword("u1", "current", "new-password");
 
         assertThat(user.getPassword()).isEqualTo("new-hash");
+        assertThat(user.getTokenValidAfter()).isNotNull();
         verify(userRepository).save(user);
         verify(refreshTokenService).revokeAllByUserId("u1");
+        verify(userPermissionService).evict("u1");
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.prosup.proinsight.api.dto.request;
 
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.domain.model.Endereco;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -86,6 +87,11 @@ public class ClienteComImcRequest {
     public void setPesoGramas(Integer pesoGramas) { this.pesoGramas = pesoGramas; }
     public Integer getAlturaCm() { return alturaCm; }
     public void setAlturaCm(Integer alturaCm) { this.alturaCm = alturaCm; }
+
+    @AssertTrue(message = "Para registrar a avaliação de IMC inicial, informe tanto peso quanto altura")
+    public boolean isImcPayloadValido() {
+        return (pesoGramas == null && alturaCm == null) || (pesoGramas != null && alturaCm != null);
+    }
 
     public boolean temImc() {
         return pesoGramas != null && alturaCm != null;

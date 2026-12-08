@@ -64,14 +64,19 @@ class ApiKeyIntegrationIT extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("deve ignorar API key com hash inexistente no banco")
+    @DisplayName("deve retornar 401 e interromper chain com API key inexistente no banco")
     void apiKeyInexistenteIgnorada() throws Exception {
-        var request = new MockHttpServletRequest();
+        var request = new MockHttpServletRequest("GET", "/api/v1/clientes");
+        request.setRequestURI("/api/v1/clientes");
         request.addHeader("Authorization", "Bearer pk_nao_existe_no_banco");
         var response = new MockHttpServletResponse();
 
-        apiKeyAuthenticationFilter.doFilter(request, response, (req, res) -> {});
+        boolean[] chainCalled = {false};
+        apiKeyAuthenticationFilter.doFilter(request, response, (req, res) -> chainCalled[0] = true);
 
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentType()).startsWith("application/problem+json");
+        assertThat(chainCalled[0]).isFalse();
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 

@@ -18,7 +18,8 @@ public class TesteVo2MaxCooper extends TesteVo2Max {
     @Override
     public Double calcularVo2Max(DadosAvaliacao dados) {
         if (distanciaMetros == null) return null;
-        return (distanciaMetros - 504.9) / 44.73;
+        double bruto = (distanciaMetros - 504.9) / 44.73;
+        return Math.max(3.5, bruto);
     }
 
     @Override

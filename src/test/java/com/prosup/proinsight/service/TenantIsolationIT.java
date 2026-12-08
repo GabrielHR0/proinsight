@@ -145,11 +145,11 @@ class TenantIsolationIT {
         String token = login("admina@test.com");
 
         var response = restTemplate.exchange(
-                "/api/v1/clientes", HttpMethod.GET, bearer(token, ACADEMIA_A), List.class);
+                "/api/v1/clientes", HttpMethod.GET, bearer(token, ACADEMIA_A), Map.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
-        List<Map<String, Object>> clientes = response.getBody();
+        List<Map<String, Object>> clientes = (List<Map<String, Object>>) response.getBody().get("content");
         assertThat(clientes).extracting(c -> c.get("fullName"))
                 .containsExactly("Cliente da Academia A");
     }
@@ -228,11 +228,11 @@ class TenantIsolationIT {
     }
 
     @Test
-    @DisplayName("GET /clientes → sem token → 403")
-    void lista_semToken_forbidden() {
+    @DisplayName("GET /clientes → sem token → 401")
+    void lista_semToken_unauthorized() {
         var response = restTemplate.getForEntity("/api/v1/clientes", Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
@@ -242,16 +242,16 @@ class TenantIsolationIT {
         String tokenB = login("adminb@test.com");
 
         var respA = restTemplate.exchange(
-                "/api/v1/clientes", HttpMethod.GET, bearer(tokenA, ACADEMIA_A), List.class);
+                "/api/v1/clientes", HttpMethod.GET, bearer(tokenA, ACADEMIA_A), Map.class);
         var respB = restTemplate.exchange(
-                "/api/v1/clientes", HttpMethod.GET, bearer(tokenB, ACADEMIA_B), List.class);
+                "/api/v1/clientes", HttpMethod.GET, bearer(tokenB, ACADEMIA_B), Map.class);
 
         assertThat(respA.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(respB.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat((List<Map<String, Object>>) respA.getBody())
+        assertThat((List<Map<String, Object>>) respA.getBody().get("content"))
                 .extracting(c -> c.get("fullName"))
                 .containsExactly("Cliente da Academia A");
-        assertThat((List<Map<String, Object>>) respB.getBody())
+        assertThat((List<Map<String, Object>>) respB.getBody().get("content"))
                 .extracting(c -> c.get("fullName"))
                 .containsExactly("Cliente da Academia B");
     }

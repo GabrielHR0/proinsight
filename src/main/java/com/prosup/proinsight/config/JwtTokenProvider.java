@@ -6,7 +6,7 @@ import com.prosup.proinsight.domain.model.User;
 import com.prosup.proinsight.service.TokenBlacklistService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.JwtParserBuilder;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -19,6 +19,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,6 +36,7 @@ public class JwtTokenProvider {
     private final String issuer;
     private final String audience;
     private final TokenBlacklistService tokenBlacklistService;
+    private final JwtParser jwtParser;
 
     public JwtTokenProvider(
         @Value("${jwt.secret}") String secret,
@@ -47,6 +50,11 @@ public class JwtTokenProvider {
         this.issuer = issuer;
         this.audience = audience;
         this.tokenBlacklistService = tokenBlacklistService;
+        this.jwtParser = Jwts.parser()
+                .verifyWith(this.secretKey)
+                .requireIssuer(this.issuer)
+                .requireAudience(this.audience)
+                .build();
     }
 
     public String generateToken(Authentication authentication) {
@@ -63,7 +71,8 @@ public class JwtTokenProvider {
             }
         }
 
-        Date now = new Date();
+        Instant nowInstant = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Date now = Date.from(nowInstant);
         Date expiry = new Date(now.getTime() + expiration);
 
         return Jwts.builder()
@@ -78,6 +87,7 @@ public class JwtTokenProvider {
                     : List.of()
                 )
                 .claim("academiaPermissoes", academiaPermissoesClaims)
+                .claim("iatMs", nowInstant.toEpochMilli())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(secretKey)
@@ -85,7 +95,7 @@ public class JwtTokenProvider {
     }
 
     public Authentication getAuthentication(String token, HttpServletRequest request) {
-        Claims claims = createParser().build()
+        Claims claims = jwtParser
                 .parseSignedClaims(token)
                 .getPayload();
 
@@ -138,7 +148,18 @@ public class JwtTokenProvider {
             }
         }
 
-        CustomUserDetails principal = new CustomUserDetails(user, authorities, permissoes);
+        Instant tokenIssuedAt = null;
+        boolean tokenIssuedAtPrecise = false;
+        Number iatMsClaim = claims.get("iatMs", Number.class);
+        if (iatMsClaim != null) {
+            tokenIssuedAt = Instant.ofEpochMilli(iatMsClaim.longValue());
+            tokenIssuedAtPrecise = true;
+        } else if (claims.getIssuedAt() != null) {
+            tokenIssuedAt = claims.getIssuedAt().toInstant();
+        }
+
+        CustomUserDetails principal = new CustomUserDetails(
+                user, authorities, permissoes, tokenIssuedAt, tokenIssuedAtPrecise);
 
         return new UsernamePasswordAuthenticationToken(principal, "", authorities);
     }
@@ -166,7 +187,7 @@ public class JwtTokenProvider {
 
     public boolean validateToken(String token) {
         try {
-            var claims = createParser().build()
+            var claims = jwtParser
                     .parseSignedClaims(token)
                     .getPayload();
             return claims.getId() != null && !claims.getId().isBlank()
@@ -177,17 +198,10 @@ public class JwtTokenProvider {
     }
 
     public String getJti(String token) {
-        return createParser().build()
+        return jwtParser
                 .parseSignedClaims(token)
                 .getPayload()
                 .getId();
-    }
-
-    private JwtParserBuilder createParser() {
-        return Jwts.parser()
-                .verifyWith(secretKey)
-                .requireIssuer(issuer)
-                .requireAudience(audience);
     }
 
 }

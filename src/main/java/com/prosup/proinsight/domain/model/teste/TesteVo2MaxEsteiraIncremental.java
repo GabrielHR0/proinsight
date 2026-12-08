@@ -23,12 +23,13 @@ public class TesteVo2MaxEsteiraIncremental extends TesteVo2Max {
     @Override
     public Double calcularVo2Max(DadosAvaliacao dados) {
         if (velocidadeKmh == null) return null;
-        double velocidadeMmin = velocidadeKmh * 16.67;
+        double velocidadeMmin = (velocidadeKmh * 1000.0) / 60.0;
+        double inclinacaoFracionaria = (inclinacaoPercent != null ? inclinacaoPercent : 0.0) / 100.0;
 
         if (velocidadeKmh <= 6.0) {
-            return (0.1 * velocidadeMmin) + 3.5;
+            return (0.1 * velocidadeMmin) + (1.8 * velocidadeMmin * inclinacaoFracionaria) + 3.5;
         }
-        return (0.2 * velocidadeMmin) + 3.5;
+        return (0.2 * velocidadeMmin) + (0.9 * velocidadeMmin * inclinacaoFracionaria) + 3.5;
     }
 
     @Override

@@ -93,7 +93,7 @@ class AvaliacaoVo2MaxHandlerTest {
         assertThat(response.getClassificacao().getNome()).isEqualTo("MUITO_RUIM");
         assertThat(response.getClassificacao().getNomeLegivel()).isEqualTo("Muito ruim");
         // 6.0 km/h ≤ 6.0 → caminhada: VO₂ = (0.1 * 100.02 m/min) + 3.5 = 13.502
-        assertThat(response.getClassificacao().getValorVo2Max()).isEqualTo(13.502, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(response.getClassificacao().getValorVo2Max()).isEqualTo(15.3, org.assertj.core.data.Offset.offset(0.001));
         verify(clienteRepository).findById("cliente-1");
     }
 

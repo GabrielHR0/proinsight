@@ -26,7 +26,7 @@ public class UserMapper {
                 d.isActive(),
                 d.getFailedLoginAttempts() != null ? d.getFailedLoginAttempts() : 0,
                 d.getLockedUntil(),
-                d.getAcademiaIds() != null ? new HashSet<>(d.getAcademiaIds()) : new HashSet<>(),
+                d.getTenantIds() != null ? new HashSet<>(d.getTenantIds()) : new HashSet<>(),
                 d.getCref(),
                 d.getCpf(),
                 d.getCreatedAt(),

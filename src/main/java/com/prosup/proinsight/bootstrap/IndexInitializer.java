@@ -7,6 +7,8 @@ import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class IndexInitializer implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(IndexInitializer.class);

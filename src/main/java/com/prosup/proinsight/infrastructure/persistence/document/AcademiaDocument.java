@@ -1,5 +1,6 @@
 package com.prosup.proinsight.infrastructure.persistence.document;
 
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -38,7 +39,7 @@ public class AcademiaDocument {
                             String razaoSocial, Endereco endereco, String telefone) {
         this.id = id;
         this.ownerId = ownerId;
-        this.cnpj = cnpj;
+        this.cnpj = DocumentNumberUtils.normalizeDigits(cnpj);
         this.nomeFantasia = nomeFantasia;
         this.razaoSocial = razaoSocial;
         this.endereco = endereco;
@@ -77,7 +78,7 @@ public class AcademiaDocument {
     public void setOwnerId(String ownerId) { this.ownerId = ownerId; }
 
     public String getCnpj() { return cnpj; }
-    public void setCnpj(String cnpj) { this.cnpj = cnpj; }
+    public void setCnpj(String cnpj) { this.cnpj = DocumentNumberUtils.normalizeDigits(cnpj); }
 
     public String getNomeFantasia() { return nomeFantasia; }
     public void setNomeFantasia(String nomeFantasia) { this.nomeFantasia = nomeFantasia; }

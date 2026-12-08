@@ -8,10 +8,12 @@ import com.prosup.proinsight.config.JwtTokenProvider;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.domain.model.CustomUserDetails;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.infrastructure.persistence.mapper.UserMapper;
-import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -32,7 +34,6 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.assertThatNoException;
 
 /**
  * TESTES DE SISTEMA — validação completa de autorização e isolamento de dados.
@@ -55,7 +56,7 @@ class SystemIT extends AbstractIntegrationTest {
     @Autowired private RegistrationService registrationService;
     @Autowired private UserService userService;
     @Autowired private UserRepository userRepository;
-    @Autowired private AcademiaRepository academiaRepository;
+    @Autowired private TenantRepository tenantRepository;
     @Autowired private ClienteRepository clienteRepository;
     @Autowired private CustomUserDetailsService userDetailsService;
     @Autowired private JwtTokenProvider jwtTokenProvider;
@@ -67,7 +68,7 @@ class SystemIT extends AbstractIntegrationTest {
         roleInitializer.run();
         clienteRepository.deleteAll();
         userRepository.deleteAll();
-        academiaRepository.deleteAll();
+        tenantRepository.deleteAll();
     }
 
     // ========================================================================
@@ -124,15 +125,17 @@ class SystemIT extends AbstractIntegrationTest {
         req.setEmail("u_" + suffix + "@sys.com");
         req.setPassword("senha12345");
         req.setCref("CREF-" + suffix);
-        req.setCpf("10000000" + suffix);
+        req.setCpf(TestDocumentGenerator.nextValidCpf());
+        req.setTenantType(TenantType.PERSONAL_AUTONOMO);
         return req;
     }
 
     private RegisterRequest buildOwnerReq(String suffix, String academiaNome) {
         var req = buildPersonalReq(suffix);
+        req.setTenantType(TenantType.ACADEMIA);
         req.setAcademiaNome(academiaNome);
         req.setRazaoSocial("Razao " + suffix);
-        req.setCnpj("12345678" + suffix);
+        req.setCnpj(TestDocumentGenerator.nextValidCnpj());
         return req;
     }
 
@@ -141,7 +144,7 @@ class SystemIT extends AbstractIntegrationTest {
         req.setFullName(fullName);
         req.setEmail(fullName.toLowerCase().replace(" ", ".") + "@cli.com");
         req.setPhone("1199999" + s());
-        req.setCpf("30000000" + s());
+        req.setCpf(TestDocumentGenerator.nextValidCpf());
         req.setDataNascimento(LocalDate.of(1990, 5, 15));
         req.setSexo(Sexo.MASCULINO);
         req.setAcademiaId(academiaId);
@@ -176,13 +179,13 @@ class SystemIT extends AbstractIntegrationTest {
                 "senha12345",
                 Map.of(academiaId, Set.of(roleId)),
                 "CREF-INV-" + suffix,
-                "20000000" + suffix);
+                TestDocumentGenerator.nextValidCpf());
         return user.getId();
     }
 
     private String getAcademiaId(String userId) {
         var doc = userRepository.findById(userId).orElseThrow();
-        return doc.getAcademiaIds().iterator().next();
+        return doc.getTenantIds().iterator().next();
     }
 
     // ========================================================================
@@ -338,12 +341,12 @@ class SystemIT extends AbstractIntegrationTest {
             String acadA = getAcademiaId(uA);
             String acadB = getAcademiaId(uB);
 
-            var acadDocA = academiaRepository.findById(acadA).orElseThrow();
-            var acadDocB = academiaRepository.findById(acadB).orElseThrow();
+            var acadDocA = tenantRepository.findById(acadA).orElseThrow();
+            var acadDocB = tenantRepository.findById(acadB).orElseThrow();
 
-            assertThat(acadDocA.getNomeFantasia()).startsWith("Personal - ");
+            assertThat(acadDocA.getName()).startsWith("Personal - ");
             assertThat(acadDocA.getOwnerId()).isEqualTo(uA);
-            assertThat(acadDocB.getNomeFantasia()).startsWith("Personal - ");
+            assertThat(acadDocB.getName()).startsWith("Personal - ");
             assertThat(acadDocB.getOwnerId()).isEqualTo(uB);
         }
 
@@ -359,10 +362,10 @@ class SystemIT extends AbstractIntegrationTest {
             var docA = userRepository.findById(uA).orElseThrow();
             var docB = userRepository.findById(uB).orElseThrow();
 
-            assertThat(docA.getAcademiaIds()).containsExactly(acadA);
-            assertThat(docB.getAcademiaIds()).containsExactly(acadB);
-            assertThat(docA.getAcademiaIds()).doesNotContain(acadB);
-            assertThat(docB.getAcademiaIds()).doesNotContain(acadA);
+            assertThat(docA.getTenantIds()).containsExactly(acadA);
+            assertThat(docB.getTenantIds()).containsExactly(acadB);
+            assertThat(docA.getTenantIds()).doesNotContain(acadB);
+            assertThat(docB.getTenantIds()).doesNotContain(acadA);
         }
     }
 
@@ -386,11 +389,11 @@ class SystemIT extends AbstractIntegrationTest {
             var empDoc = userRepository.findById(empId).orElseThrow();
             var evaDoc = userRepository.findById(evaId).orElseThrow();
 
-            assertThat(empDoc.getAcademiaIds()).contains(acadId);
+            assertThat(empDoc.getTenantIds()).contains(acadId);
             assertThat(empDoc.getAcademiaRoles()).containsKey(acadId);
             assertThat(empDoc.getAcademiaRoles().get(acadId)).contains(RoleInitializer.ROLE_EMPLOYEE_ID);
 
-            assertThat(evaDoc.getAcademiaIds()).contains(acadId);
+            assertThat(evaDoc.getTenantIds()).contains(acadId);
             assertThat(evaDoc.getAcademiaRoles()).containsKey(acadId);
             assertThat(evaDoc.getAcademiaRoles().get(acadId)).contains(RoleInitializer.ROLE_EVALUATOR_ID);
         }
@@ -592,10 +595,10 @@ class SystemIT extends AbstractIntegrationTest {
                     "multi_" + suf, "multi_" + suf + "@sys.com", "senha12345",
                     Map.of(acadA, Set.of(RoleInitializer.ROLE_ADMIN_ID),
                            acadB, Set.of(RoleInitializer.ROLE_EMPLOYEE_ID)),
-                    "CREF-MU-" + suf, "30000000" + suf);
+                    "CREF-MU-" + suf, TestDocumentGenerator.nextValidCpf());
 
             var doc = userRepository.findById(multiUser.getId()).orElseThrow();
-            assertThat(doc.getAcademiaIds()).containsExactlyInAnyOrder(acadA, acadB);
+            assertThat(doc.getTenantIds()).containsExactlyInAnyOrder(acadA, acadB);
         }
 
         @Test
@@ -611,7 +614,7 @@ class SystemIT extends AbstractIntegrationTest {
                     "multi_" + suf, "multi_" + suf + "@sys.com", "senha12345",
                     Map.of(acadA, Set.of(RoleInitializer.ROLE_ADMIN_ID),
                            acadB, Set.of(RoleInitializer.ROLE_EMPLOYEE_ID)),
-                    "CREF-MU-" + suf, "30000000" + suf);
+                    "CREF-MU-" + suf, TestDocumentGenerator.nextValidCpf());
             String muId = multiUser.getId();
 
             try {
@@ -638,7 +641,7 @@ class SystemIT extends AbstractIntegrationTest {
                     "multi_" + suf, "multi_" + suf + "@sys.com", "senha12345",
                     Map.of(acadA, Set.of(RoleInitializer.ROLE_ADMIN_ID),
                            acadB, Set.of(RoleInitializer.ROLE_EMPLOYEE_ID)),
-                    "CREF-MU-" + suf, "30000000" + suf);
+                    "CREF-MU-" + suf, TestDocumentGenerator.nextValidCpf());
             String muId = multiUser.getId();
 
             try {
@@ -683,7 +686,7 @@ class SystemIT extends AbstractIntegrationTest {
                     "multi_" + suf, "multi_" + suf + "@sys.com", "senha12345",
                     Map.of(acadA, Set.of(RoleInitializer.ROLE_ADMIN_ID),
                            acadB, Set.of(RoleInitializer.ROLE_EMPLOYEE_ID)),
-                    "CREF-MU-" + suf, "30000000" + suf);
+                    "CREF-MU-" + suf, TestDocumentGenerator.nextValidCpf());
             String muId = multiUser.getId();
 
             try {
@@ -896,18 +899,21 @@ class SystemIT extends AbstractIntegrationTest {
         }
 
         @Test
-        @DisplayName("create de cliente com academiaId inexistente → NoSuchElementException")
+        @DisplayName("create de cliente com academiaId divergente/inexistente no contexto HTTP → AccessDeniedException; sem contexto → NoSuchElementException")
         void createComAcademiaIdInexistente() {
             String suf = s();
             String admin = registerOwner("adm_" + suf, "Academia " + suf);
             String acadId = getAcademiaId(admin);
+            var req = buildClienteReq("Fantasma", "academia_inexistente_" + suf);
 
             try {
                 simulateFilterChain(admin, acadId);
-                var req = buildClienteReq("Fantasma", "academia_inexistente_" + suf);
                 assertThatThrownBy(() -> clienteService.create(req))
-                        .isInstanceOf(java.util.NoSuchElementException.class);
+                        .isInstanceOf(AccessDeniedException.class);
             } finally { clearSecurityContext(); }
+
+            assertThatThrownBy(() -> clienteService.create(req))
+                    .isInstanceOf(java.util.NoSuchElementException.class);
         }
     }
 }

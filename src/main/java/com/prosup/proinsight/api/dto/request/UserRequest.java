@@ -3,11 +3,12 @@ package com.prosup.proinsight.api.dto.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.hibernate.validator.constraints.br.CPF;
 
 import java.util.Map;
 import java.util.Set;
 
-public class UserRequest {
+public class  UserRequest {
 
     @NotBlank(message = "Username é obrigatório")
     private String userName;
@@ -22,6 +23,8 @@ public class UserRequest {
 
     private String cref;
 
+    @NotBlank(message = "CPF é obrigatório")
+    @CPF(message = "CPF inválido")
     private String cpf;
 
     private Map<String, Set<String>> academiaRoles;
@@ -74,7 +77,7 @@ public class UserRequest {
     }
 
     public void setCpf(String cpf) {
-        this.cpf = cpf;
+        this.cpf = cpf == null ? null : cpf.trim();
     }
 
     public Map<String, Set<String>> getAcademiaRoles() {

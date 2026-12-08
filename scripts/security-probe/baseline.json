@@ -1,0 +1,182 @@
+[
+  {
+    "id": "A1",
+    "area": "AUTHN-401",
+    "hypothesis": "Sem token em rota protegida -> 401 (nao 403)",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A2",
+    "area": "AUTHN-401",
+    "hypothesis": "Sem token + X-Academia-Id em rota protegida -> 401 (nao 403)",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A3",
+    "area": "AUTHN-401",
+    "hypothesis": "Bearer lixo -> 401",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A4",
+    "area": "AUTHN-401",
+    "hypothesis": "JWT assinado com chave errada -> 401",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A5",
+    "area": "AUTHN-401",
+    "hypothesis": "JWT alg=none -> 401",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A6",
+    "area": "AUTHN-401",
+    "hypothesis": "Login com X-Academia-Id velho NAO deve virar 403",
+    "expected": "400/401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A7",
+    "area": "AUTHN-401",
+    "hypothesis": "401 responde application/problem+json",
+    "expected": "problem+json",
+    "actual": "application/problem+json;chars",
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A8",
+    "area": "AUTHN-401",
+    "hypothesis": "Sem token em rota admin -> 401 (nao 403/404)",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "A9",
+    "area": "AUTHN-401",
+    "hypothesis": "API key falsa (pk_*) -> 401",
+    "expected": "401",
+    "actual": 401,
+    "ok": true,
+    "note": ""
+  },
+  {
+    "id": "B1",
+    "area": "CPF/MODELO",
+    "hypothesis": "Registro SEM CPF deve ser rejeitado",
+    "expected": "400",
+    "actual": -1,
+    "ok": false,
+    "note": "timed out"
+  },
+  {
+    "id": "B2",
+    "area": "CPF/MODELO",
+    "hypothesis": "Registro com CPF vazio deve ser rejeitado",
+    "expected": "400",
+    "actual": -1,
+    "ok": false,
+    "note": "timed out"
+  },
+  {
+    "id": "B3",
+    "area": "CPF/MODELO",
+    "hypothesis": "CPF com digitos repetidos (invalido) rejeitado",
+    "expected": "400",
+    "actual": -1,
+    "ok": false,
+    "note": "timed out"
+  },
+  {
+    "id": "B4",
+    "area": "CPF/MODELO",
+    "hypothesis": "CPF com DV errado rejeitado",
+    "expected": "400",
+    "actual": -1,
+    "ok": false,
+    "note": "timed out"
+  },
+  {
+    "id": "B5",
+    "area": "CPF/MODELO",
+    "hypothesis": "CPF formatado e sem mascara = mesmo CPF (duplicado bloqueado)",
+    "expected": "1a ok/2a 409",
+    "actual": "429/429",
+    "ok": false,
+    "note": ""
+  },
+  {
+    "id": "B8",
+    "area": "CPF/MODELO",
+    "hypothesis": "ACADEMIA sem CNPJ deve ser rejeitada",
+    "expected": "400",
+    "actual": 429,
+    "ok": false,
+    "note": "{\"message\":\"Muitas tentativas. Tente novamente em 1 minuto.\"}"
+  },
+  {
+    "id": "B9",
+    "area": "CPF/MODELO",
+    "hypothesis": "ACADEMIA com CNPJ invalido deve ser rejeitada",
+    "expected": "400",
+    "actual": 429,
+    "ok": false,
+    "note": "{\"message\":\"Muitas tentativas. Tente novamente em 1 minuto.\"}"
+  },
+  {
+    "id": "C0",
+    "area": "REFRESH",
+    "hypothesis": "Precondicao: login retorna access+refresh",
+    "expected": "tokens",
+    "actual": "ausentes",
+    "ok": false,
+    "note": ""
+  },
+  {
+    "id": "D0",
+    "area": "DEACTIVATE",
+    "hypothesis": "Precondicao: login admin default",
+    "expected": "token",
+    "actual": 429,
+    "ok": false,
+    "note": ""
+  },
+  {
+    "id": "E0",
+    "area": "ISOLAMENTO",
+    "hypothesis": "Precondicao: 2 academias com tenant",
+    "expected": "ok",
+    "actual": "A=429/None B=429/None",
+    "ok": false,
+    "note": ""
+  },
+  {
+    "id": "F0",
+    "area": "PERSONAL/ACAD",
+    "hypothesis": "Precondicao: personal com tenant",
+    "expected": "ok",
+    "actual": "429/None",
+    "ok": false,
+    "note": ""
+  }
+]

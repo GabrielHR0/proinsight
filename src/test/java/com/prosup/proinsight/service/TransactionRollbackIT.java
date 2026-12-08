@@ -3,12 +3,19 @@ package com.prosup.proinsight.service;
 import com.prosup.proinsight.AbstractIntegrationTest;
 import com.prosup.proinsight.api.dto.request.ClienteComImcRequest;
 import com.prosup.proinsight.api.dto.request.RegisterRequest;
+import com.prosup.proinsight.bootstrap.RoleInitializer;
 import com.prosup.proinsight.domain.enums.Sexo;
+import com.prosup.proinsight.infrastructure.persistence.document.EntitlementSource;
 import com.prosup.proinsight.infrastructure.persistence.document.PasswordResetTokenDocument;
-import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantEntitlement;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
+import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.PasswordResetTokenRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +27,10 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,7 +55,7 @@ class TransactionRollbackIT extends AbstractIntegrationTest {
     private PasswordResetTokenRepository passwordResetTokenRepository;
 
     @MockBean
-    private AcademiaRepository academiaRepository;
+    private TenantRepository tenantRepository;
 
     @Test
     @DisplayName("registration rollback: user is not persisted when academia creation fails")
@@ -56,18 +66,18 @@ class TransactionRollbackIT extends AbstractIntegrationTest {
         request.setPassword("Test@123");
         request.setUserName("rollback-reg-" + suffix);
         request.setCref("CREF-ROLLBACK-" + suffix);
-        request.setCpf("rollback-cpf-" + suffix);
+        request.setCpf(TestDocumentGenerator.nextValidCpf());
         request.setAcademiaNome("Academia Rollback " + suffix);
-        request.setCnpj("rollback-cnpj-" + suffix);
+        request.setCnpj(TestDocumentGenerator.nextValidCnpj());
 
-        when(academiaRepository.save(any())).thenThrow(
+        when(tenantRepository.save(any())).thenThrow(
                 new DataIntegrityViolationException("forced academia failure"));
 
         assertThatThrownBy(() -> registrationService.register(request))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         assertThat(userRepository.findByEmail(request.getEmail())).isEmpty();
-        verify(academiaRepository).save(any());
+        verify(tenantRepository).save(any());
     }
 
     @Test
@@ -76,24 +86,55 @@ class TransactionRollbackIT extends AbstractIntegrationTest {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String academiaId = "rollback-academia-" + suffix;
 
-        ClienteComImcRequest request = new ClienteComImcRequest();
-        request.setFullName("Cliente Rollback " + suffix);
-        request.setEmail("rollback-client-" + suffix + "@test.com");
-        request.setPhone("11999999999");
-        request.setCpf("52998224725");
-        request.setDataNascimento(LocalDate.of(1990, 1, 1));
-        request.setSexo(Sexo.MASCULINO);
-        request.setAcademiaId(academiaId);
-        request.setAvaliadorId("rollback-avaliador-" + suffix);
-        request.setProtocoloId("missing-protocol-" + suffix);
-        request.setPesoGramas(75000);
-        request.setAlturaCm(175);
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("rollback-aval-" + suffix);
+        avaliador.setEmail("rollback-aval-" + suffix + "@test.com");
+        avaliador.setPassword("hash123");
+        avaliador.setActive(true);
+        avaliador.setCref("CREF-RB-" + suffix);
+        avaliador.setCpf(TestDocumentGenerator.nextValidCpf());
+        avaliador.setTenantIds(Set.of(academiaId));
+        avaliador.setAcademiaRoles(Map.of(academiaId, Set.of(RoleInitializer.ROLE_ADMIN_ID)));
+        avaliador = userRepository.save(avaliador);
 
-        assertThatThrownBy(() -> clienteService.criarComImc(request))
-                .isInstanceOf(NoSuchElementException.class)
-                .hasMessageContaining("Protocolo não encontrado");
+        TenantDocument tenant = new TenantDocument(
+                academiaId,
+                TenantType.ACADEMIA,
+                "Academia Rollback " + suffix,
+                "academia-rb-" + suffix,
+                TestDocumentGenerator.nextValidCnpj(),
+                "Academia Rollback LTDA",
+                avaliador.getId()
+        );
+        tenant.getTenantEntitlements().add(
+                new TenantEntitlement("clientes", 100L, EntitlementSource.TRIAL, Instant.now().plusSeconds(3600)));
 
-        assertThat(clienteRepository.findByAcademiaId(academiaId)).isEmpty();
+        when(tenantRepository.existsById(academiaId)).thenReturn(true);
+        when(tenantRepository.findById(academiaId)).thenReturn(Optional.of(tenant));
+        when(tenantRepository.save(any(TenantDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        try {
+            ClienteComImcRequest request = new ClienteComImcRequest();
+            request.setFullName("Cliente Rollback " + suffix);
+            request.setEmail("rollback-client-" + suffix + "@test.com");
+            request.setPhone("11999999999");
+            request.setCpf("52998224725");
+            request.setDataNascimento(LocalDate.of(1990, 1, 1));
+            request.setSexo(Sexo.MASCULINO);
+            request.setAcademiaId(academiaId);
+            request.setAvaliadorId(avaliador.getId());
+            request.setProtocoloId("missing-protocol-" + suffix);
+            request.setPesoGramas(75000);
+            request.setAlturaCm(175);
+
+            assertThatThrownBy(() -> clienteService.criarComImc(request))
+                    .isInstanceOf(NoSuchElementException.class)
+                    .hasMessageContaining("Protocolo não encontrado");
+
+            assertThat(clienteRepository.findByAcademiaId(academiaId)).isEmpty();
+        } finally {
+            userRepository.deleteById(avaliador.getId());
+        }
     }
 
     @Test

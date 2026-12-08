@@ -11,6 +11,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.convert.MongoConverter;
 import org.springframework.data.mongodb.core.index.Index;
@@ -53,6 +56,10 @@ class IndexInitializerTest {
 
     @BeforeEach
     void setUp() {
+        initializer = new IndexInitializer(mongoTemplate);
+    }
+
+    private void stubMappingAndCollections() {
         var mappingContext = new MongoMappingContext();
         when(mongoTemplate.getConverter()).thenReturn(mongoConverter);
         doReturn(mappingContext).when(mongoConverter).getMappingContext();
@@ -63,13 +70,12 @@ class IndexInitializerTest {
         when(mongoTemplate.indexOps(RefreshTokenDocument.class)).thenReturn(refreshTokenIndexes);
         when(mongoTemplate.indexOps(PasswordResetTokenDocument.class)).thenReturn(resetTokenIndexes);
         when(mongoTemplate.indexOps(RevokedTokenDocument.class)).thenReturn(revokedTokenIndexes);
-
-        initializer = new IndexInitializer(mongoTemplate);
     }
 
     @Test
     @DisplayName("cria índices TTL para refresh, reset e access tokens revogados")
     void createsTtlIndexesForAllTemporaryAuthTokens() {
+        stubMappingAndCollections();
         stubEmptyIndexes();
         when(refreshTokenIndexes.getIndexInfo()).thenReturn(List.of());
 
@@ -86,6 +92,7 @@ class IndexInitializerTest {
     @Test
     @DisplayName("cria índice único para o hash do token de reset")
     void createsUniqueIndexForPasswordResetTokenHash() {
+        stubMappingAndCollections();
         stubEmptyIndexes();
         when(refreshTokenIndexes.getIndexInfo()).thenReturn(List.of());
 
@@ -102,6 +109,7 @@ class IndexInitializerTest {
     @Test
     @DisplayName("não recria índice TTL já existente")
     void doesNotRecreateExistingTtlIndex() {
+        stubMappingAndCollections();
         stubEmptyIndexes();
         IndexInfo ttl = IndexInfo.indexInfoOf(new Document("v", 2)
                 .append("key", new Document("expiryDate", 1))
@@ -114,6 +122,14 @@ class IndexInitializerTest {
         assertThat(capturedIndexes(refreshTokenIndexes))
                 .noneMatch(index -> index.getIndexKeys().containsKey("expiryDate"));
         verify(refreshTokenIndexes, never()).dropIndex(any());
+    }
+
+    @Test
+    @DisplayName("executa imediatamente após SecurityProfileGuard antes dos initializers de dados")
+    void hasExpectedOrderPrecedence() {
+        Order order = AnnotationUtils.findAnnotation(IndexInitializer.class, Order.class);
+        assertThat(order).isNotNull();
+        assertThat(order.value()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 1);
     }
 
     private void stubEmptyIndexes() {

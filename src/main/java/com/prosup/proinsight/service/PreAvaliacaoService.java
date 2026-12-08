@@ -1,14 +1,18 @@
 package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.response.DadosPreAvaliacaoResponse;
+import com.prosup.proinsight.config.TenantCheck;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -24,6 +28,13 @@ public class PreAvaliacaoService {
     private final ProtocoloAvaliacaoRepository protocoloRepository;
     private final MongoTemplate mongoTemplate;
 
+    @Autowired(required = false)
+    private ClienteService clienteService;
+
+    public void setClienteService(ClienteService clienteService) {
+        this.clienteService = clienteService;
+    }
+
     public PreAvaliacaoService(ClienteRepository clienteRepository,
                                ProtocoloAvaliacaoRepository protocoloRepository,
                                MongoTemplate mongoTemplate) {
@@ -32,10 +43,17 @@ public class PreAvaliacaoService {
         this.mongoTemplate = mongoTemplate;
     }
 
+    @TenantCheck
     @SuppressWarnings("unchecked")
     public DadosPreAvaliacaoResponse buscarDados(String clienteId, String protocoloId) {
-        var cliente = clienteRepository.findById(clienteId)
-            .orElseThrow(() -> new NoSuchElementException("Cliente não encontrado: " + clienteId));
+        String tenantId = TenantContext.getAcademiaId();
+        if (TenantContext.isInHttpRequest() && (tenantId == null || tenantId.isBlank())) {
+            throw new AccessDeniedException("Acesso a dados pré-avaliação exige X-Academia-Id");
+        }
+        var cliente = (clienteService != null && (TenantContext.isInHttpRequest() || (tenantId != null && !tenantId.isBlank())))
+                ? clienteService.validarAcessoCliente(clienteId)
+                : clienteRepository.findById(clienteId)
+                    .orElseThrow(() -> new NoSuchElementException("Cliente não encontrado: " + clienteId));
 
         String protocoloImcId = protocoloRepository.findFirstByCategoria("IMC")
                 .map(ProtocoloAvaliacaoDocument::getId)
@@ -51,8 +69,12 @@ public class PreAvaliacaoService {
         Instant dataUltimoImc = null;
 
         if (protocoloImcId != null) {
-            var query = new Query(Criteria.where("clienteId").is(clienteId)
-                    .and("protocoloId").is(protocoloImcId))
+            Criteria criteria = Criteria.where("clienteId").is(clienteId)
+                    .and("protocoloId").is(protocoloImcId);
+            if (tenantId != null && !tenantId.isBlank()) {
+                criteria = criteria.and("academiaId").is(tenantId);
+            }
+            var query = new Query(criteria)
                 .with(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .limit(1);
             query.fields().include("createdAt").include("medicoes");

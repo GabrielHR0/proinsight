@@ -36,7 +36,7 @@ class TesteContratoRegressionTest {
     @Test
     @DisplayName("Esteira deve calcular o VO2max sem alterar o estado do teste")
     void esteiraDeveCalcularVo2SemEfeitoColateral() {
-        var teste = new TesteVo2MaxEsteiraIncremental(12.5, 5.0);
+        var teste = new TesteVo2MaxEsteiraIncremental(10.0, 5.0);
         var dados = new DadosAvaliacao();
 
         double esperado = teste.calcularVo2Max(dados);
@@ -61,7 +61,7 @@ class TesteContratoRegressionTest {
     @DisplayName("NivelVo2Max deve classificar esteira pelo VO2max calculado")
     void nivelVo2MaxDeveClassificarEsteiraPeloVo2() {
         var nivel = new NivelVo2Max("BOM", 40.0, 50.0);
-        var teste = new TesteVo2MaxEsteiraIncremental(12.5, 5.0);
+        var teste = new TesteVo2MaxEsteiraIncremental(10.0, 5.0);
 
         var resultado = nivel.classificarComTeste(teste, new DadosAvaliacao());
 

@@ -80,7 +80,7 @@ class AcademiaControllerTest {
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.id").value("new-id"))
                 .andExpect(jsonPath("$.nomeFantasia").value("Academia Teste"))
-                .andExpect(jsonPath("$.cnpj").value("12.345.678/0001-90"));
+                .andExpect(jsonPath("$.cnpj").value("12.345.678/0001-95"));
     }
 
     @Test
@@ -147,7 +147,7 @@ class AcademiaControllerTest {
 
         mockMvc.perform(get("/academias/by-owner/user-1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].ownerId").value("user-1"));
+                .andExpect(jsonPath("$.content[0].ownerId").value("user-1"));
     }
 
     @Test
@@ -156,7 +156,7 @@ class AcademiaControllerTest {
 
         mockMvc.perform(get("/academias/by-owner/user-unknown"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.content").isEmpty());
     }
 
     // ── PUT /academias/{id} ────────────────────────────────────────────
@@ -212,13 +212,13 @@ class AcademiaControllerTest {
         var request = new AcademiaRequest();
         request.setOwnerId("user-1");
         request.setNomeFantasia("Academia Teste");
-        request.setCnpj("12.345.678/0001-90");
+        request.setCnpj("12.345.678/0001-95");
         request.setTelefone("11999999999");
         return request;
     }
 
     private AcademiaResponse buildResponse(String id) {
         return new AcademiaResponse(id, "user-1", "Academia Teste",
-                null, "12.345.678/0001-90", null, "11999999999", null, null);
+                null, "12.345.678/0001-95", null, "11999999999", null, null);
     }
 }

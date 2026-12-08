@@ -15,11 +15,12 @@ import java.time.Duration;
 @Service
 public class RateLimitService {
 
-    public static final int MAX_ATTEMPTS = 5;
+    public static final int MAX_ATTEMPTS = 10;
     private static final Duration WINDOW = Duration.ofMinutes(1);
 
     private final Cache<String, Integer> attempts = Caffeine.newBuilder()
             .expireAfterWrite(WINDOW)
+            .maximumSize(50_000)
             .build();
 
     public boolean isBlocked(String key) {
@@ -39,5 +40,9 @@ public class RateLimitService {
 
     public void reset() {
         attempts.invalidateAll();
+    }
+
+    public void reset(String key) {
+        attempts.invalidate(key);
     }
 }

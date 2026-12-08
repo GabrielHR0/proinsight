@@ -2,6 +2,7 @@ package com.prosup.proinsight.service.handler;
 
 import com.prosup.proinsight.api.dto.request.AvaliacaoImcRequest;
 import com.prosup.proinsight.api.dto.response.AvaliacaoImcResponse;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.DadosAvaliacao;
 import com.prosup.proinsight.domain.enums.MedicaoTipo;
 import com.prosup.proinsight.domain.model.MedicaoImc;
@@ -19,6 +20,9 @@ import com.prosup.proinsight.infrastructure.persistence.repository.AvaliacaoFisi
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
 import com.prosup.proinsight.service.AvaliacaoService;
+import com.prosup.proinsight.service.ClienteService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -36,6 +40,14 @@ public class AvaliacaoImcHandler {
     private final AvaliacaoResponseMapper responseMapper;
     private final StrategyRegistry strategyRegistry;
     private final AvaliacaoService avaliacaoService;
+
+    @Autowired(required = false)
+    @Lazy
+    private ClienteService clienteService;
+
+    public void setClienteService(ClienteService clienteService) {
+        this.clienteService = clienteService;
+    }
 
     public AvaliacaoImcHandler(
         ProtocoloAvaliacaoRepository protocoloRepository,
@@ -58,6 +70,12 @@ public class AvaliacaoImcHandler {
     }
 
     public AvaliacaoImcResponse processar(AvaliacaoImcRequest request) {
+        if (clienteService != null && request.clienteId() != null
+                && (TenantContext.isInHttpRequest()
+                    || (TenantContext.getAcademiaId() != null && !TenantContext.getAcademiaId().isBlank()))) {
+            clienteService.validarAcessoCliente(request.clienteId());
+        }
+
         var protocolo = protocoloRepository.findById(request.protocoloId())
             .orElseThrow(() -> new NoSuchElementException("Protocolo não encontrado: " + request.protocoloId()));
 

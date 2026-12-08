@@ -4,6 +4,7 @@ import com.prosup.proinsight.api.dto.request.ClienteRequest;
 import com.prosup.proinsight.api.dto.response.ClienteResponse;
 import com.prosup.proinsight.domain.model.Cliente;
 import com.prosup.proinsight.domain.model.Endereco;
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import org.springframework.stereotype.Component;
 
@@ -62,7 +63,7 @@ public class ClienteMapper {
                 req.getFullName(),
                 req.getEmail(),
                 req.getPhone(),
-                req.getCpf(),
+                DocumentNumberUtils.normalizeDigits(req.getCpf()),
                 req.getDataNascimento(),
                 req.getSexo(),
                 endereco,

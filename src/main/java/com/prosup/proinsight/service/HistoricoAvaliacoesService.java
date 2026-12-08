@@ -21,6 +21,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -82,6 +83,9 @@ public class HistoricoAvaliacoesService {
     }
 
     private List<AvaliacaoHistoricoResponse> buscarNoMongo(String clienteId, String academiaId) {
+        if (TenantContext.isInHttpRequest() && (academiaId == null || academiaId.isBlank())) {
+            throw new AccessDeniedException("Acesso a histórico exige X-Academia-Id");
+        }
         Criteria criteria = Criteria.where("clienteId").is(clienteId);
         if (academiaId != null && !academiaId.isBlank()) {
             criteria = criteria.and("academiaId").is(academiaId);

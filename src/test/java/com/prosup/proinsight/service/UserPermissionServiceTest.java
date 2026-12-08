@@ -11,8 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -116,5 +118,56 @@ class UserPermissionServiceTest {
         var result = service.loadAcademiaPermissoes("user-1");
 
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Usuário bloqueado (lockedUntil no futuro) lança LockedException")
+    void usuarioBloqueado_lockedUntilNoFuturo_rejeitaAcesso() {
+        UserDocument user = buildUser(Map.of("academia-a", Set.of(ROLE_ADMIN_ID)), true);
+        user.setLockedUntil(Instant.now().plusSeconds(300));
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> service.loadAcademiaPermissoes("user-1"))
+                .isInstanceOf(LockedException.class);
+    }
+
+    @Test
+    @DisplayName("Usuário com bloqueio expirado (lockedUntil no passado) carrega normalmente")
+    void usuarioComBloqueioExpirado_lockedUntilNoPassado_carregaNormalmente() {
+        UserDocument user = buildUser(Map.of("academia-a", Set.of(ROLE_ADMIN_ID)), true);
+        user.setLockedUntil(Instant.now().minusSeconds(60));
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+        when(roleRepository.findAllById(Set.of(ROLE_ADMIN_ID))).thenReturn(List.of(
+                new RoleDocument(ROLE_ADMIN_ID, "admin", null, Set.of(Permissao.CLIENTES_LER))));
+
+        var result = service.loadAcademiaPermissoes("user-1");
+
+        assertThat(result.get("academia-a")).containsExactly(Permissao.CLIENTES_LER);
+    }
+
+    @Test
+    @DisplayName("evict com userId nulo não lança exceção")
+    void evictComNull_naoLancaExcecao() {
+        service.evict(null);
+    }
+
+    @Test
+    @DisplayName("getTokenValidAfter usa cache e recarrega após evict")
+    void getTokenValidAfter_cacheaERecarregaAposEvict() {
+        UserDocument user = buildUser(Map.of("academia-a", Set.of(ROLE_ADMIN_ID)), true);
+        Instant firstCutoff = Instant.parse("2026-11-27T01:00:00Z");
+        user.setTokenValidAfter(firstCutoff);
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(user));
+        when(roleRepository.findAllById(Set.of(ROLE_ADMIN_ID))).thenReturn(List.of(
+                new RoleDocument(ROLE_ADMIN_ID, "admin", null, Set.of(Permissao.CLIENTES_LER))));
+
+        assertThat(service.getTokenValidAfter("user-1")).isEqualTo(firstCutoff);
+
+        Instant updatedCutoff = Instant.parse("2026-11-27T01:05:00Z");
+        user.setTokenValidAfter(updatedCutoff);
+        assertThat(service.getTokenValidAfter("user-1")).isEqualTo(firstCutoff);
+
+        service.evict("user-1");
+        assertThat(service.getTokenValidAfter("user-1")).isEqualTo(updatedCutoff);
     }
 }

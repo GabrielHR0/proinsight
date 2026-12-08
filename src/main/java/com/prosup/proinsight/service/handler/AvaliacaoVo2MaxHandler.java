@@ -20,8 +20,11 @@ import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassif
 import com.prosup.proinsight.api.dto.request.AvaliacaoVo2MaxRequest;
 import com.prosup.proinsight.api.dto.request.TesteVo2MaxDto;
 import com.prosup.proinsight.api.dto.response.AvaliacaoVo2MaxResponse;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.service.AvaliacaoService;
+import com.prosup.proinsight.service.ClienteService;
 import com.prosup.proinsight.service.ReferenciaClassificacaoService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -48,6 +51,14 @@ public class AvaliacaoVo2MaxHandler {
     private final ClienteRepository clienteRepository;
     private final ReferenciaClassificacaoService referenciaService;
 
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private ClienteService clienteService;
+
+    public void setClienteService(ClienteService clienteService) {
+        this.clienteService = clienteService;
+    }
+
     public AvaliacaoVo2MaxHandler(
         TesteVo2MaxMapperRegistry testeRegistry,
         ProtocoloAvaliacaoRepository protocoloRepository,
@@ -73,6 +84,13 @@ public class AvaliacaoVo2MaxHandler {
     }
 
     public AvaliacaoVo2MaxResponse processar(AvaliacaoVo2MaxRequest request) {
+        Optional<ClienteDocument> scopedCliente = Optional.empty();
+        if (clienteService != null && request.getClienteId() != null
+                && (TenantContext.isInHttpRequest()
+                    || (TenantContext.getAcademiaId() != null && !TenantContext.getAcademiaId().isBlank()))) {
+            scopedCliente = Optional.of(clienteService.validarAcessoCliente(request.getClienteId()));
+        }
+
         var protocolo = protocoloRepository.findById(request.getProtocoloId())
                 .orElseThrow(() -> new NoSuchElementException(
                         "Protocolo não encontrado: " + request.getProtocoloId()
@@ -83,9 +101,11 @@ public class AvaliacaoVo2MaxHandler {
         // Sexo e idade são resolvidos a partir do cliente cadastrado.
         // O frontend não envia sexo (sempre null); a idade pode vir no request
         // ou ser calculada a partir da data de nascimento do cliente.
-        var clienteOpt = request.getClienteId() != null
-                ? clienteRepository.findById(request.getClienteId())
-                : Optional.<ClienteDocument>empty();
+        var clienteOpt = scopedCliente.isPresent()
+                ? scopedCliente
+                : (request.getClienteId() != null
+                        ? clienteRepository.findById(request.getClienteId())
+                        : Optional.<ClienteDocument>empty());
 
         Integer idade = request.getIdade();
         if (idade == null && clienteOpt.isPresent() && clienteOpt.get().getDataNascimento() != null) {

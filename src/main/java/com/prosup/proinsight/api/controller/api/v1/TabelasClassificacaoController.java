@@ -1,7 +1,10 @@
 package com.prosup.proinsight.api.controller.api.v1;
 
 
+import com.prosup.proinsight.api.dto.response.PageResponse;
 import com.prosup.proinsight.api.dto.response.TabelaClassificacaoResponse;
+import com.prosup.proinsight.api.pagination.PageQuery;
+import com.prosup.proinsight.api.pagination.PaginationSupport;
 import com.prosup.proinsight.infrastructure.persistence.mapper.TabelaClassificacaoMapper;
 import com.prosup.proinsight.service.TabelasClassificacaoService;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +28,7 @@ public class TabelasClassificacaoController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PROTOCOLOS_LER')")
+    @PreAuthorize("hasAuthority('PROTOCOLOS_LER') or @auth.hasNoTenants()")
     public ResponseEntity<TabelaClassificacaoResponse> getById(@PathVariable String id) {
         return tabelasClassificacaoService.find(id)
                 .map(doc -> ResponseEntity.ok(tabelaClassificacaoMapper.toResponse(doc)))
@@ -33,10 +36,12 @@ public class TabelasClassificacaoController {
     }
 
     @GetMapping("")
-    @PreAuthorize("hasAuthority('PROTOCOLOS_LER')")
-    public ResponseEntity<List<TabelaClassificacaoResponse>> index() {
-        return ResponseEntity.ok(
-                tabelasClassificacaoService.findAll()
-        );
+    @PreAuthorize("hasAuthority('PROTOCOLOS_LER') or @auth.hasNoTenants()")
+    public ResponseEntity<PageResponse<TabelaClassificacaoResponse>> index(
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        return ResponseEntity.ok(PaginationSupport.page(
+                tabelasClassificacaoService.findAll(), PageQuery.of(size, cursor, page)));
     }
 }

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         "spring.data.mongodb.database=testdb"
 })
 @ActiveProfiles("test")
-class MongoPropertiesBindingTest {
+class MongoPropertiesBindingIT {
 
     @Autowired
     private MongoProperties mongoProperties;

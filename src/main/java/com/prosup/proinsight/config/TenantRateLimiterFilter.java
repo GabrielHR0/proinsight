@@ -1,5 +1,6 @@
 package com.prosup.proinsight.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.FilterChain;
@@ -12,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Limite de requisições por academia (tenant) por minuto.
@@ -31,12 +33,18 @@ public class TenantRateLimiterFilter extends OncePerRequestFilter {
     );
 
     private final int maxRequestsPerMinute;
-    private final Cache<String, Integer> requests;
+    private final ObjectMapper objectMapper;
+    private final Cache<String, AtomicInteger> requests;
 
     public TenantRateLimiterFilter(int maxPerMinute, boolean enabled) {
+        this(maxPerMinute, enabled, new ObjectMapper());
+    }
+
+    public TenantRateLimiterFilter(int maxPerMinute, boolean enabled, ObjectMapper objectMapper) {
         this.maxRequestsPerMinute = enabled ? maxPerMinute : DEFAULT_MAX_PER_MINUTE;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
         this.requests = Caffeine.newBuilder()
-                .expireAfterWrite(WINDOW)
+                .expireAfterWrite(Duration.ofMinutes(2))
                 .build();
     }
 
@@ -52,8 +60,11 @@ public class TenantRateLimiterFilter extends OncePerRequestFilter {
             return;
         }
 
-        int count = requests.get(tenantId, k -> 0) + 1;
-        requests.put(tenantId, count);
+        long currentMinute = System.currentTimeMillis() / 60_000L;
+        String windowKey = tenantId + ":" + currentMinute;
+        AtomicInteger counter = requests.get(windowKey, k -> new AtomicInteger(0));
+        int count = counter.incrementAndGet();
+
 
         int remaining = maxRequestsPerMinute - count;
         response.setHeader("X-RateLimit-Limit", String.valueOf(maxRequestsPerMinute));
@@ -61,10 +72,15 @@ public class TenantRateLimiterFilter extends OncePerRequestFilter {
         response.setHeader("X-RateLimit-Reset", String.valueOf(WINDOW.toSeconds()));
 
         if (count > maxRequestsPerMinute) {
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType("application/json");
-            response.getWriter().write(
-                    "{\"message\":\"Limite de requisições da academia atingido. Aguarde 1 minuto.\"}");
+            response.setHeader("Retry-After", "60");
+            ProblemSecurityExceptionHandler.writeProblem(
+                    objectMapper,
+                    request,
+                    response,
+                    "proinsight://problems/too-many-requests",
+                    "Too Many Requests",
+                    HttpStatus.TOO_MANY_REQUESTS.value(),
+                    "Limite de requisições da academia atingido. Aguarde 1 minuto.");
             return;
         }
 
@@ -73,7 +89,7 @@ public class TenantRateLimiterFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return EXCLUDED_PATHS.contains(request.getRequestURI());
+        return EXCLUDED_PATHS.contains(PublicEndpointMatcher.extractPath(request));
     }
 
     public void reset() {

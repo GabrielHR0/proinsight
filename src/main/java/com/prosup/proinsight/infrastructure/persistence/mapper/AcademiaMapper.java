@@ -2,6 +2,7 @@ package com.prosup.proinsight.infrastructure.persistence.mapper;
 
 import com.prosup.proinsight.api.dto.request.AcademiaRequest;
 import com.prosup.proinsight.api.dto.response.AcademiaResponse;
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
 import com.prosup.proinsight.infrastructure.persistence.document.AcademiaDocument;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +15,7 @@ public class AcademiaMapper {
         d.setOwnerId(req.getOwnerId());
         d.setNomeFantasia(req.getNomeFantasia());
         d.setRazaoSocial(req.getRazaoSocial());
-        d.setCnpj(req.getCnpj());
+        d.setCnpj(DocumentNumberUtils.normalizeDigits(req.getCnpj()));
         if (req.getEndereco() != null) {
             var er = req.getEndereco();
             d.setEndereco(new AcademiaDocument.Endereco(er.getRua(), er.getNumero(), er.getCidade(), er.getEstado(), er.getCep()));

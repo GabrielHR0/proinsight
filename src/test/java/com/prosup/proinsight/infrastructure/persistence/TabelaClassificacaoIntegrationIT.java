@@ -18,7 +18,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class TabelaClassificacaoIntegrationTest extends AbstractIntegrationTest {
+class TabelaClassificacaoIntegrationIT extends AbstractIntegrationTest {
 
     @Autowired
     private MongoTemplate mongoTemplate;

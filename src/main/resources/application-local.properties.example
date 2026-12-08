@@ -1,6 +1,6 @@
 # Copie para application-local.properties e preencha com seus próprios valores.
 # NUNCA versione este arquivo com segredos reais.
-spring.data.mongodb.uri=mongodb://<user>:<password>@localhost:27017/proinsight_dev?authSource=admin
+spring.data.mongodb.uri=mongodb://<user>:<password>@localhost:27017/proinsight_dev?authSource=admin&replicaSet=rs0&connectTimeoutMS=5000&socketTimeoutMS=10000&serverSelectionTimeoutMS=5000
 
 server.port=8080
 management.server.port=8081
@@ -15,3 +15,18 @@ jwt.audience=proinsight-app
 default-user.email=admin@proinsight.com
 default-user.username=admin
 default-user.password=<CHANGE_ME>
+
+app.cors.allowed-origins=http://localhost:5173,http://localhost:3000
+app.password-reset.reset-url=http://localhost:5173/reset-password
+
+# Captcha de autenticação.
+# Modo real (Cloudflare Turnstile): preencha o secret e desative o dev-mode.
+app.captcha.enabled=true
+app.captcha.dev-mode=false
+app.captcha.secret=<TURNSTILE_SECRET>
+app.captcha.expected-hostname=localhost
+app.captcha.expected-action=proinsight-auth
+
+# Alternativa sem provedor externo (apenas desenvolvimento local):
+# app.captcha.dev-mode=true
+# app.captcha.dev-token=dev-captcha-ok

@@ -2,27 +2,31 @@ package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.request.RegisterRequest;
 import com.prosup.proinsight.api.dto.response.LoginResponse;
+import com.prosup.proinsight.bootstrap.PlanInitializer;
 import com.prosup.proinsight.bootstrap.RoleInitializer;
-import com.prosup.proinsight.config.JwtTokenProvider;
-import com.prosup.proinsight.domain.enums.Permissao;
-import com.prosup.proinsight.domain.model.CustomUserDetails;
-import com.prosup.proinsight.domain.model.User;
-import com.prosup.proinsight.infrastructure.persistence.document.AcademiaDocument;
+import com.prosup.proinsight.domain.enums.FeatureKey;
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
+import com.prosup.proinsight.infrastructure.persistence.document.EntitlementSource;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantEntitlement;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantSettings;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.mapper.UserMapper;
-import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.infrastructure.transaction.MongoTransactionExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class RegistrationService {
@@ -30,41 +34,37 @@ public class RegistrationService {
     private static final Logger log = LoggerFactory.getLogger(RegistrationService.class);
 
     private final UserRepository userRepository;
-    private final AcademiaRepository academiaRepository;
+    private final TenantRepository tenantRepository;
     private final PasswordEncoder passwordEncoder;
-    private final RefreshTokenService refreshTokenService;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final CustomUserDetailsService userDetailsService;
+    private final AuthTokenService authTokenService;
     private final MongoTransactionExecutor transactionExecutor;
 
     public RegistrationService(UserRepository userRepository,
-                               AcademiaRepository academiaRepository,
+                               TenantRepository tenantRepository,
                                PasswordEncoder passwordEncoder,
-                               RefreshTokenService refreshTokenService,
-                               JwtTokenProvider jwtTokenProvider,
-                               CustomUserDetailsService userDetailsService,
+                               AuthTokenService authTokenService,
                                MongoTransactionExecutor transactionExecutor) {
         this.userRepository = userRepository;
-        this.academiaRepository = academiaRepository;
+        this.tenantRepository = tenantRepository;
         this.passwordEncoder = passwordEncoder;
-        this.refreshTokenService = refreshTokenService;
-        this.jwtTokenProvider = jwtTokenProvider;
-        this.userDetailsService = userDetailsService;
+        this.authTokenService = authTokenService;
         this.transactionExecutor = transactionExecutor;
     }
 
     public LoginResponse register(RegisterRequest request) {
+        String normalizedCpf = DocumentNumberUtils.normalizeDigits(request.getCpf());
+        String normalizedDoc = request.hasAcademia()
+                ? DocumentNumberUtils.normalizeDigits(request.getDocumentNumber())
+                : null;
+
         boolean emailDuplicado = userRepository.findByEmail(request.getEmail()).isPresent();
         boolean userNameDuplicado = userRepository.findByUserName(request.getUserName()).isPresent();
+        boolean cpfDuplicado = normalizedCpf != null && userRepository.findByCpf(normalizedCpf).isPresent();
+        boolean cnpjDuplicado = normalizedDoc != null && tenantRepository.existsByDocumentNumber(normalizedDoc);
 
-        if (emailDuplicado || userNameDuplicado) {
-            if (emailDuplicado && userNameDuplicado) {
-                throw new IllegalArgumentException("Email e nome de usuário já estão em uso");
-            } else if (emailDuplicado) {
-                throw new IllegalArgumentException("Email já está em uso");
-            } else {
-                throw new IllegalArgumentException("Nome de usuário já está em uso");
-            }
+        if (emailDuplicado || userNameDuplicado || cpfDuplicado || cnpjDuplicado) {
+            throw new DuplicateKeyException(
+                    "Conflito ao salvar dados. Verifique se já existe um registro com os mesmos dados.");
         }
 
         // BCrypt é caro e não deve manter uma transação aberta.
@@ -73,101 +73,65 @@ public class RegistrationService {
         RegistrationPersistResult persisted = transactionExecutor.execute(
                 () -> persistRegistration(request, pwHash));
 
-        User domainUser = UserMapper.toDomain(persisted.user());
-        CustomUserDetails userDetails = userDetailsService.toUserDetails(domainUser);
+        LoginResponse response = authTokenService.issueTokens(persisted.user());
 
-        var auth = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-        String jwt = jwtTokenProvider.generateToken(auth);
+        log.info("Usuário registrado: {} (tenant={})",
+                request.getEmail(), persisted.tenantId() != null ? persisted.tenantId() : "none");
 
-        Map<String, List<String>> academiaPermissoes = new HashMap<>();
-        academiaPermissoes.put(persisted.academiaId(), getPermissoes(RoleInitializer.ROLE_ADMIN_ID));
-
-        log.info("Usuário registrado: {} (academia={})",
-                request.getEmail(), persisted.academiaId());
-
-        return new LoginResponse(
-                jwt,
-                persisted.refreshToken(),
-                "Bearer",
-                jwtTokenProvider.getExpirationMs() / 1000,
-                userDetails.getUser().getId(),
-                userDetails.getUser().getUserName(),
-                userDetails.getUser().getEmail(),
-                academiaPermissoes);
+        return response;
     }
 
     private RegistrationPersistResult persistRegistration(RegisterRequest request, String pwHash) {
         var userDoc = UserMapper.toDocument(request.getUserName(), request.getEmail(), pwHash, new HashMap<>());
-        userDoc.setCref(request.getCref().trim());
-        userDoc.setCpf(request.getCpf().trim());
+        userDoc.setCref(request.getCref());
+        userDoc.setCpf(DocumentNumberUtils.normalizeDigits(request.getCpf()));
         var savedUser = userRepository.save(userDoc);
 
-        String academiaId = request.hasAcademia()
-                ? createAcademia(savedUser.getId(), request)
-                : createPersonalAcademia(savedUser.getId(), request.getUserName());
+        if (!request.hasTenant()) {
+            return new RegistrationPersistResult(savedUser, null);
+        }
 
-        savedUser.putAcademiaRole(academiaId, Set.of(RoleInitializer.ROLE_ADMIN_ID));
-        savedUser.addAcademiaId(academiaId);
+        String tenantId = createTenant(savedUser.getId(), request);
+
+        savedUser.putAcademiaRole(tenantId, Set.of(RoleInitializer.ROLE_ADMIN_ID));
+        savedUser.addAcademiaId(tenantId);
         savedUser = userRepository.save(savedUser);
 
-        String refreshToken = refreshTokenService.createRefreshToken(savedUser.getId());
-        return new RegistrationPersistResult(savedUser, academiaId, refreshToken);
+        return new RegistrationPersistResult(savedUser, tenantId);
     }
 
-    private record RegistrationPersistResult(UserDocument user,
-                                             String academiaId,
-                                             String refreshToken) {
+    private record RegistrationPersistResult(UserDocument user, String tenantId) {
     }
 
-    private String createAcademia(String ownerId, RegisterRequest request) {
-        var academiaDoc = new AcademiaDocument();
-        academiaDoc.setOwnerId(ownerId);
-        academiaDoc.setNomeFantasia(request.getAcademiaNome());
-        academiaDoc.setCnpj(request.getCnpj());
-        academiaDoc.setRazaoSocial(request.getRazaoSocial());
-        academiaDoc.setTelefone(request.getTelefone());
+    private String createTenant(String ownerId, RegisterRequest request) {
+        boolean isAcademia = request.hasAcademia();
+        TenantType type = isAcademia ? TenantType.ACADEMIA : TenantType.PERSONAL_AUTONOMO;
+        String tenantName = isAcademia
+                ? request.getTenantName()
+                : (request.getTenantName() != null && !request.getTenantName().isBlank()
+                        ? request.getTenantName().trim()
+                        : "Personal - " + request.getUserName());
+        String docNumber = isAcademia ? DocumentNumberUtils.normalizeDigits(request.getDocumentNumber()) : null;
 
-        if (request.getEndereco() != null) {
-            var endereco = new AcademiaDocument.Endereco();
-            endereco.setRua(request.getEndereco().getRua());
-            endereco.setNumero(request.getEndereco().getNumero());
-            endereco.setCidade(request.getEndereco().getCidade());
-            endereco.setEstado(request.getEndereco().getEstado());
-            endereco.setCep(request.getEndereco().getCep());
-            academiaDoc.setEndereco(endereco);
-        }
+        var tenantDoc = new TenantDocument();
+        tenantDoc.setOwnerId(ownerId);
+        tenantDoc.setType(type);
+        tenantDoc.setName(tenantName);
+        tenantDoc.setSlug(TenantService.slugify(tenantName) + "-" + UUID.randomUUID().toString().substring(0, 6));
+        tenantDoc.setDocumentNumber(docNumber);
+        tenantDoc.setRazaoSocial(request.getRazaoSocial());
+        tenantDoc.setBranding(request.toTenantBranding());
+        tenantDoc.setContact(request.toTenantContact());
+        tenantDoc.setSettings(new TenantSettings(isAcademia, false));
+        tenantDoc.setActive(true);
+        tenantDoc.setActivePlanKey(PlanInitializer.PLAN_BETA);
+        tenantDoc.getMembers().add(ownerId);
 
-        return academiaRepository.save(academiaDoc).getId();
-    }
+        Instant trialExpiresAt = Instant.now().plus(Duration.ofDays(90));
+        tenantDoc.addOrReplaceEntitlement(new TenantEntitlement(FeatureKey.CLIENTES.getKey(), 100L, EntitlementSource.TRIAL, trialExpiresAt));
+        tenantDoc.addOrReplaceEntitlement(new TenantEntitlement(FeatureKey.AVALIACOES_MES.getKey(), 500L, EntitlementSource.TRIAL, trialExpiresAt));
+        tenantDoc.addOrReplaceEntitlement(new TenantEntitlement(FeatureKey.SEATS.getKey(), isAcademia ? 5L : 1L, EntitlementSource.TRIAL, trialExpiresAt));
 
-    private String createPersonalAcademia(String ownerId, String userName) {
-        var academiaDoc = new AcademiaDocument();
-        academiaDoc.setOwnerId(ownerId);
-        academiaDoc.setNomeFantasia("Personal - " + userName);
-        return academiaRepository.save(academiaDoc).getId();
-    }
-
-    private static List<String> getPermissoes(String roleId) {
-        if (RoleInitializer.ROLE_ADMIN_ID.equals(roleId)) {
-            return Set.of(
-                    Permissao.CLIENTES_CRIAR, Permissao.CLIENTES_LER, Permissao.CLIENTES_ATUALIZAR, Permissao.CLIENTES_EXCLUIR,
-                    Permissao.AVALIACOES_CRIAR, Permissao.AVALIACOES_LER, Permissao.AVALIACOES_ATUALIZAR, Permissao.AVALIACOES_EXCLUIR,
-                    Permissao.AVALIADORES_CRIAR, Permissao.AVALIADORES_LER, Permissao.AVALIADORES_ATUALIZAR,
-                    Permissao.PROTOCOLOS_LER,
-                    Permissao.USUARIOS_CRIAR, Permissao.USUARIOS_LER, Permissao.USUARIOS_ATUALIZAR, Permissao.USUARIOS_EXCLUIR,
-                    Permissao.ACADEMIAS_CRIAR, Permissao.ACADEMIAS_LER, Permissao.ACADEMIAS_ATUALIZAR,
-                    Permissao.RELATORIOS_LER, Permissao.RELATORIOS_EXPORTAR
-            ).stream().map(Enum::name).toList();
-        } else {
-            return Set.of(
-                    Permissao.CLIENTES_CRIAR, Permissao.CLIENTES_LER, Permissao.CLIENTES_ATUALIZAR, Permissao.CLIENTES_EXCLUIR,
-                    Permissao.AVALIACOES_CRIAR, Permissao.AVALIACOES_LER, Permissao.AVALIACOES_ATUALIZAR, Permissao.AVALIACOES_EXCLUIR,
-                    Permissao.AVALIADORES_CRIAR, Permissao.AVALIADORES_LER, Permissao.AVALIADORES_ATUALIZAR,
-                    Permissao.PROTOCOLOS_LER,
-                    Permissao.USUARIOS_LER,
-                    Permissao.ACADEMIAS_LER,
-                    Permissao.RELATORIOS_LER, Permissao.RELATORIOS_EXPORTAR
-            ).stream().map(Enum::name).toList();
-        }
+        return tenantRepository.save(tenantDoc).getId();
     }
 }

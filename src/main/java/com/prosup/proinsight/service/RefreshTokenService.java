@@ -1,7 +1,11 @@
 package com.prosup.proinsight.service;
 
+import com.prosup.proinsight.api.handler.InvalidRefreshTokenException;
 import com.prosup.proinsight.infrastructure.persistence.document.RefreshTokenDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.RefreshTokenRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -14,21 +18,27 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
 
+    private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
+
     private final RefreshTokenRepository repository;
     private final MongoTemplate mongoTemplate;
+    private final UserPermissionService userPermissionService;
     private final long refreshExpirationMs;
 
     public RefreshTokenService(RefreshTokenRepository repository,
                                MongoTemplate mongoTemplate,
+                               UserPermissionService userPermissionService,
                                @Value("${jwt.refresh-expiration:604800000}") long refreshExpirationMs) {
         this.repository = repository;
         this.mongoTemplate = mongoTemplate;
+        this.userPermissionService = userPermissionService;
         this.refreshExpirationMs = refreshExpirationMs;
     }
 
@@ -48,7 +58,12 @@ public class RefreshTokenService {
     }
 
     public RefreshTokenDocument validateAndRevoke(String rawToken) {
-        Query query = Query.query(Criteria.where("_id").is(sha256(rawToken))
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new InvalidRefreshTokenException("Refresh token inválido, revogado ou expirado");
+        }
+
+        String tokenHash = sha256(rawToken);
+        Query query = Query.query(Criteria.where("_id").is(tokenHash)
                 .and("revoked").is(false)
                 .and("expiryDate").gt(Instant.now()));
         Update update = new Update().set("revoked", true);
@@ -60,7 +75,22 @@ public class RefreshTokenService {
                 RefreshTokenDocument.class);
 
         if (doc == null) {
-            throw new IllegalArgumentException("Refresh token inválido, revogado ou expirado");
+            repository.findById(tokenHash).ifPresent(existing -> {
+                if (existing.isRevoked()) {
+                    String userId = existing.getUserId();
+                    log.warn("Reutilização de refresh token revogado detectada: userId={}", userId);
+                    revokeAllByUserId(userId);
+                    if (userId != null && !userId.isBlank()) {
+                        Instant validAfter = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+                        mongoTemplate.updateFirst(
+                                Query.query(Criteria.where("_id").is(userId)),
+                                Update.update("tokenValidAfter", validAfter),
+                                UserDocument.class);
+                        userPermissionService.evict(userId);
+                    }
+                }
+            });
+            throw new InvalidRefreshTokenException("Refresh token inválido, revogado ou expirado");
         }
         return doc;
     }

@@ -1,6 +1,12 @@
 package com.prosup.proinsight.api.dto.request;
 
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.hibernate.validator.constraints.br.CNPJ;
 
 public class AcademiaRequest {
 
@@ -8,15 +14,20 @@ public class AcademiaRequest {
     private String ownerId;
 
     @NotBlank(message = "nomeFantasia é obrigatório")
+    @Size(min = 2, max = 120, message = "nomeFantasia deve ter entre 2 e 120 caracteres")
     private String nomeFantasia;
 
+    @Size(max = 150, message = "razaoSocial deve ter no máximo 150 caracteres")
     private String razaoSocial;
 
     @NotBlank(message = "cnpj é obrigatório")
+    @CNPJ(message = "CNPJ inválido")
     private String cnpj;
 
+    @Valid
     private EnderecoRequest endereco;
 
+    @Size(max = 20, message = "telefone deve ter no máximo 20 caracteres")
     private String telefone;
 
     public AcademiaRequest() {
@@ -29,6 +40,11 @@ public class AcademiaRequest {
         this.cnpj = cnpj;
         this.endereco = endereco;
         this.telefone = telefone;
+    }
+
+    @AssertTrue(message = "CNPJ inválido")
+    public boolean isCnpjValido() {
+        return cnpj == null || cnpj.isBlank() || DocumentNumberUtils.isValidCnpj(cnpj);
     }
 
     public String getOwnerId() { return ownerId; }
@@ -46,13 +62,18 @@ public class AcademiaRequest {
 
     public static class EnderecoRequest {
         @NotBlank(message = "rua é obrigatório")
+        @Size(max = 150, message = "rua deve ter no máximo 150 caracteres")
         private String rua;
+        @Size(max = 20, message = "numero deve ter no máximo 20 caracteres")
         private String numero;
         @NotBlank(message = "cidade é obrigatório")
+        @Size(max = 100, message = "cidade deve ter no máximo 100 caracteres")
         private String cidade;
         @NotBlank(message = "estado é obrigatório")
+        @Pattern(regexp = "^[A-Za-z]{2}$", message = "estado (UF) deve conter 2 letras")
         private String estado;
         @NotBlank(message = "cep é obrigatório")
+        @Pattern(regexp = "^\\d{5}-?\\d{3}$", message = "CEP inválido (use 00000-000 ou 00000000)")
         private String cep;
 
         public EnderecoRequest() {}

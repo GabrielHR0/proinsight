@@ -5,13 +5,22 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
 public class TenantContextFilter extends OncePerRequestFilter {
+
+    private final AccessDeniedHandler accessDeniedHandler;
+
+    public TenantContextFilter(AccessDeniedHandler accessDeniedHandler) {
+        this.accessDeniedHandler = accessDeniedHandler;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -22,19 +31,16 @@ public class TenantContextFilter extends OncePerRequestFilter {
             TenantContext.setInHttpRequest(true);
             String academiaId = request.getHeader("X-Academia-Id");
             if (academiaId != null && !academiaId.isBlank()) {
-                if (!hasAccess(academiaId)) {
-                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                    response.setContentType("application/json");
-                    response.getWriter().write(
-                            "{\"message\":\"Acesso à academia " + academiaId + " não permitido\"}");
-                    return;
-                }
-                TenantContext.setAcademiaId(academiaId);
-            } else {
-                // Sem header X-Academia-Id: usa userId como tenant pessoal (para personal autônomo)
-                String personalTenant = resolvePersonalTenant();
-                if (personalTenant != null) {
-                    TenantContext.setAcademiaId(personalTenant);
+                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                if (isAuthenticated(auth)) {
+                    if (!hasAccess(auth, academiaId)) {
+                        accessDeniedHandler.handle(
+                                request,
+                                response,
+                                new AccessDeniedException("Acesso à academia não permitido."));
+                        return;
+                    }
+                    TenantContext.setAcademiaId(academiaId);
                 }
             }
             filterChain.doFilter(request, response);
@@ -43,31 +49,14 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
     }
 
-    private String resolvePersonalTenant() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()
-                || "anonymousUser".equals(auth.getPrincipal())) {
-            return null;
-        }
-        if (auth.getPrincipal() instanceof CustomUserDetails userDetails) {
-            var permissoes = userDetails.getAcademiaPermissoes();
-            if (permissoes != null && !permissoes.isEmpty()) {
-                // Tem academia(s) real(is) → precisa enviar X-Academia-Id
-                return null;
-            }
-            // Sem academia: userId é o tenant pessoal
-            return userDetails.getUser().getId();
-        }
-        return null;
+    private static boolean isAuthenticated(Authentication auth) {
+        return auth != null
+                && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken)
+                && !"anonymousUser".equals(auth.getPrincipal());
     }
 
-    private boolean hasAccess(String academiaId) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()
-                || "anonymousUser".equals(auth.getPrincipal())) {
-            return false;
-        }
-
+    private boolean hasAccess(Authentication auth, String academiaId) {
         if (auth.getPrincipal() instanceof CustomUserDetails userDetails) {
             return userDetails.getAcademiaPermissoes() != null
                     && userDetails.getAcademiaPermissoes().containsKey(academiaId);
@@ -75,6 +64,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
         // Autenticação por API key: o tenant é definido pela própria chave.
         String keyTenant = TenantContext.getAcademiaId();
-        return keyTenant == null || keyTenant.equals(academiaId);
+        return keyTenant != null && keyTenant.equals(academiaId);
     }
 }

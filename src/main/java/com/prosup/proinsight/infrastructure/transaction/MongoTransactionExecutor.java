@@ -23,11 +23,13 @@ public class MongoTransactionExecutor {
     private static final Logger log = LoggerFactory.getLogger(MongoTransactionExecutor.class);
     private static final int MAX_ATTEMPTS = 3;
     private static final long BASE_BACKOFF_MS = 50L;
+    private static final int TRANSACTION_TIMEOUT_SECONDS = 10;
 
     private final TransactionTemplate transactionTemplate;
 
     public MongoTransactionExecutor(PlatformTransactionManager transactionManager) {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setTimeout(TRANSACTION_TIMEOUT_SECONDS);
     }
 
     public <T> T execute(Supplier<T> action) {

@@ -5,9 +5,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -118,5 +120,15 @@ class MongoTransactionExecutorTest {
         });
 
         assertThat(attempts).hasValue(2);
+    }
+
+    @Test
+    @DisplayName("configures bounded 10s timeout on TransactionDefinition")
+    void configuresBoundedTimeout() {
+        executor.execute(() -> "ok");
+
+        ArgumentCaptor<TransactionDefinition> defCaptor = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactionManager).getTransaction(defCaptor.capture());
+        assertThat(defCaptor.getValue().getTimeout()).isEqualTo(10);
     }
 }

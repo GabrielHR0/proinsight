@@ -16,8 +16,8 @@ class RateLimitServiceTest {
     }
 
     @Test
-    @DisplayName("5 falhas bloqueiam a 6ª tentativa")
-    void bloqueiaAposCincoFalhas() {
+    @DisplayName("10 falhas bloqueiam a 11ª tentativa")
+    void bloqueiaAposDezFalhas() {
         for (int i = 0; i < RateLimitService.MAX_ATTEMPTS - 1; i++) {
             service.recordFailure("admin@test.com");
             assertThat(service.isBlocked("admin@test.com")).isFalse();
@@ -60,5 +60,19 @@ class RateLimitServiceTest {
         service.reset();
 
         assertThat(service.isBlocked("admin@test.com")).isFalse();
+    }
+
+    @Test
+    @DisplayName("reset(key) limpa apenas a identidade informada")
+    void resetPorChaveLimpaApenasUmaIdentidade() {
+        for (int i = 0; i < RateLimitService.MAX_ATTEMPTS; i++) {
+            service.recordFailure("a@test.com");
+            service.recordFailure("b@test.com");
+        }
+
+        service.reset("a@test.com");
+
+        assertThat(service.isBlocked("a@test.com")).isFalse();
+        assertThat(service.isBlocked("b@test.com")).isTrue();
     }
 }

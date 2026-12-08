@@ -292,6 +292,9 @@ class BackpressureFilterTest {
         assertThat(firstEntered.await(1, TimeUnit.SECONDS)).isTrue();
 
         assertBypassed(request("GET", "/actuator/health"));
+        MockHttpServletRequest ctxActuator = request("GET", "/ctx/actuator/health");
+        ctxActuator.setContextPath("/ctx");
+        assertBypassed(ctxActuator);
         assertBypassed(request("OPTIONS", "/api/v1/clientes"));
 
         properties.setEnabled(false);

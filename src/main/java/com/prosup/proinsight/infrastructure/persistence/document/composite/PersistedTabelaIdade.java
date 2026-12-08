@@ -2,6 +2,8 @@ package com.prosup.proinsight.infrastructure.persistence.document.composite;
 
 import org.springframework.data.annotation.TypeAlias;
 
+import java.util.Objects;
+
 @TypeAlias("persistedTabelaIdade")
 public class PersistedTabelaIdade extends PersistedComposite {
 
@@ -29,5 +31,19 @@ public class PersistedTabelaIdade extends PersistedComposite {
 
     public void setIdadeMax(Integer idadeMax) {
         this.idadeMax = idadeMax;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        if (!super.equals(o)) return false;
+        PersistedTabelaIdade that = (PersistedTabelaIdade) o;
+        return Objects.equals(idadeMin, that.idadeMin) && Objects.equals(idadeMax, that.idadeMax);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), idadeMin, idadeMax);
     }
 }

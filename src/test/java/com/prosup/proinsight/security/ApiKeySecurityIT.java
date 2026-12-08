@@ -25,15 +25,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApiKeySecurityIT extends SecurityITBase {
 
     @Test
-    @DisplayName("API key inexistente → não autentica (403 no endpoint protegido)")
+    @DisplayName("API key inexistente → não autentica (401 no endpoint protegido)")
     void apiKeyInvalida_rejeitada() {
         var response = callWithRawKey("pk_" + UUID.randomUUID(), ACADEMIA_A);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
-    @DisplayName("API key expirada → rejeitada")
+    @DisplayName("API key expirada → rejeitada (401)")
     void apiKeyExpirada_rejeitada() {
         String raw = "pk_" + UUID.randomUUID().toString().replace("-", "");
         saveApiKey(raw, ACADEMIA_A, Set.of("CLIENTES_LER"),
@@ -41,11 +42,12 @@ class ApiKeySecurityIT extends SecurityITBase {
 
         var response = callWithRawKey(raw, ACADEMIA_A);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test
-    @DisplayName("API key inativa (active=false) → rejeitada")
+    @DisplayName("API key inativa (active=false) → rejeitada (401)")
     void apiKeyInativa_rejeitada() {
         String raw = "pk_" + UUID.randomUUID().toString().replace("-", "");
         var doc = new ApiKeyDocument(sha256(raw), ACADEMIA_A, Set.of("CLIENTES_LER"),
@@ -55,7 +57,8 @@ class ApiKeySecurityIT extends SecurityITBase {
 
         var response = callWithRawKey(raw, ACADEMIA_A);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getHeaders().getContentType().toString()).startsWith("application/problem+json");
     }
 
     @Test

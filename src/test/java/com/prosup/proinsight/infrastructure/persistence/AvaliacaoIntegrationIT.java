@@ -5,11 +5,18 @@ import com.prosup.proinsight.api.dto.request.AvaliacaoImcRequest;
 import com.prosup.proinsight.api.dto.request.AvaliacaoVo2MaxRequest;
 import com.prosup.proinsight.api.dto.response.AvaliacaoImcResponse;
 import com.prosup.proinsight.api.dto.response.AvaliacaoVo2MaxResponse;
+import com.prosup.proinsight.bootstrap.PlanInitializer;
+import com.prosup.proinsight.bootstrap.RoleInitializer;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.EntitlementSource;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantEntitlement;
+import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.AcademiaDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.TenantRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.AcademiaRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.AvaliacaoFisicaRepository;
@@ -17,12 +24,16 @@ import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAval
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
 import com.prosup.proinsight.service.handler.AvaliacaoImcHandler;
 import com.prosup.proinsight.service.handler.AvaliacaoVo2MaxHandler;
+import com.prosup.proinsight.testutil.TestDocumentGenerator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -30,7 +41,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class AvaliacaoIntegrationTest extends AbstractIntegrationTest {
+class AvaliacaoIntegrationIT extends AbstractIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
@@ -38,6 +49,8 @@ class AvaliacaoIntegrationTest extends AbstractIntegrationTest {
     private ClienteRepository clienteRepository;
     @Autowired
     private AcademiaRepository academiaRepository;
+    @Autowired
+    private TenantRepository tenantRepository;
     @Autowired
     private AvaliacaoFisicaRepository avaliacaoFisicaRepository;
     @Autowired
@@ -59,6 +72,7 @@ class AvaliacaoIntegrationTest extends AbstractIntegrationTest {
     void setUpAll() {
         avaliacaoFisicaRepository.deleteAll();
         clienteRepository.deleteAll();
+        tenantRepository.deleteAll();
         academiaRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -73,20 +87,44 @@ class AvaliacaoIntegrationTest extends AbstractIntegrationTest {
         user.setActive(true);
         user.setAcademiaRoles(Map.of());
         user.setCref("CREF-" + suf);
-        user.setCpf("98765432100" + suf);
+        user.setCpf(TestDocumentGenerator.nextValidCpf());
         userId = userRepository.save(user).getId();
         avaliadorId = userId;
 
+        String cnpj = TestDocumentGenerator.nextValidCnpj();
         var academia = new AcademiaDocument();
         academia.setOwnerId(userId);
-        academia.setCnpj("12345678" + suf);
+        academia.setCnpj(cnpj);
         academia.setNomeFantasia("Academia Teste");
         academiaId = academiaRepository.save(academia).getId();
+
+        var tenant = new TenantDocument(
+                academiaId,
+                TenantType.ACADEMIA,
+                "Academia Teste",
+                "academia-teste-" + suf,
+                cnpj,
+                "Academia Teste LTDA",
+                userId
+        );
+        tenant.setMembers(new HashSet<>(Set.of(userId)));
+        tenant.setActivePlanKey(PlanInitializer.PLAN_BETA);
+        Instant exp = Instant.now().plus(90, ChronoUnit.DAYS);
+        tenant.setTenantEntitlements(new HashSet<>(Set.of(
+                new TenantEntitlement("clientes", 100L, EntitlementSource.TRIAL, exp),
+                new TenantEntitlement("avaliacoes_mes", 500L, EntitlementSource.TRIAL, exp),
+                new TenantEntitlement("seats", 5L, EntitlementSource.TRIAL, exp)
+        )));
+        tenantRepository.save(tenant);
+
+        user.setTenantIds(new HashSet<>(Set.of(academiaId)));
+        user.setAcademiaRoles(Map.of(academiaId, Set.of(RoleInitializer.ROLE_ADMIN_ID)));
+        userRepository.save(user);
 
         var cliente = new ClienteDocument();
         cliente.setFullName("João Silva");
         cliente.setEmail("joao-" + System.nanoTime() + "@test.com");
-        cliente.setCpf("12345678901");
+        cliente.setCpf(TestDocumentGenerator.nextValidCpf());
         cliente.setAcademiaId(academiaId);
         cliente.setSexo(Sexo.MASCULINO);
         clienteId = clienteRepository.save(cliente).getId();

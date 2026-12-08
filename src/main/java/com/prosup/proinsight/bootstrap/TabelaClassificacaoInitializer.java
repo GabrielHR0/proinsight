@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import com.prosup.proinsight.infrastructure.persistence.document.composite.PersistedComposite;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 @Component
@@ -388,9 +389,22 @@ public class    TabelaClassificacaoInitializer implements CommandLineRunner {
     }
 
     private void salvarOuAtualizar(String id, String descricao, Supplier<? extends PersistedComposite> raizSupplier) {
-        var doc = repository.findById(id).orElseGet(() -> new TabelaClassificacaoDocument(id, descricao));
-        doc.setNome(descricao);
-        doc.setRaiz(raizSupplier.get());
+        PersistedComposite newRaiz = raizSupplier.get();
+        var existingOpt = repository.findById(id);
+        if (existingOpt.isPresent()) {
+            var existing = existingOpt.get();
+            if (Objects.equals(existing.getNome(), descricao) && Objects.equals(existing.getRaiz(), newRaiz)) {
+                log.info("Tabela '{}' sem alterações: {}", descricao, id);
+                return;
+            }
+            existing.setNome(descricao);
+            existing.setRaiz(newRaiz);
+            repository.save(existing);
+            log.info("Tabela '{}' atualizada/salva: {}", descricao, id);
+            return;
+        }
+        var doc = new TabelaClassificacaoDocument(id, descricao);
+        doc.setRaiz(newRaiz);
         repository.save(doc);
         log.info("Tabela '{}' atualizada/salva: {}", descricao, id);
     }

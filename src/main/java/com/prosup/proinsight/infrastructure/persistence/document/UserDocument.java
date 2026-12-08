@@ -1,5 +1,6 @@
 package com.prosup.proinsight.infrastructure.persistence.document;
 
+import com.prosup.proinsight.domain.util.DocumentNumberUtils;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -34,7 +35,9 @@ public class UserDocument {
 
     private Instant lockedUntil;
 
-    private Set<String> academiaIds = new HashSet<>();
+    private Instant tokenValidAfter;
+
+    private Set<String> tenantIds = new HashSet<>();
 
     @Indexed(unique = true, sparse = true)
     private String cref;
@@ -90,17 +93,20 @@ public class UserDocument {
     public Instant getLockedUntil() { return lockedUntil; }
     public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
 
-    public Set<String> getAcademiaIds() { return academiaIds; }
-    public void setAcademiaIds(Set<String> academiaIds) { this.academiaIds = academiaIds; }
+    public Instant getTokenValidAfter() { return tokenValidAfter; }
+    public void setTokenValidAfter(Instant tokenValidAfter) { this.tokenValidAfter = tokenValidAfter; }
+
+    public Set<String> getTenantIds() { return tenantIds; }
+    public void setTenantIds(Set<String> tenantIds) { this.tenantIds = tenantIds; }
 
     public void addAcademiaId(String academiaId) {
-        if (this.academiaIds == null) this.academiaIds = new HashSet<>();
-        this.academiaIds.add(academiaId);
+        if (this.tenantIds == null) this.tenantIds = new HashSet<>();
+        this.tenantIds.add(academiaId);
     }
 
     public void removeAcademiaId(String academiaId) {
-        if (this.academiaIds != null) {
-            this.academiaIds.remove(academiaId);
+        if (this.tenantIds != null) {
+            this.tenantIds.remove(academiaId);
         }
     }
 
@@ -108,7 +114,7 @@ public class UserDocument {
     public void setCref(String cref) { this.cref = normalizarOpcional(cref); }
 
     public String getCpf() { return cpf; }
-    public void setCpf(String cpf) { this.cpf = normalizarOpcional(cpf); }
+    public void setCpf(String cpf) { this.cpf = DocumentNumberUtils.normalizeDigits(cpf); }
 
     private static String normalizarOpcional(String valor) {
         if (valor == null) return null;

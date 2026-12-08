@@ -30,4 +30,16 @@ class UserDocumentTest {
         assertThat(doc.getCref()).isEqualTo("CREF-12345");
         assertThat(doc.getCpf()).isEqualTo("12345678901");
     }
+
+    @Test
+    @DisplayName("deve normalizar cpf formatado para somente dígitos e pontuação isolada para null")
+    void deveNormalizarCpfFormatadoEPontuacaoParaNull() {
+        var doc = new UserDocument();
+
+        doc.setCpf(" 529.982.247-25 ");
+        assertThat(doc.getCpf()).isEqualTo("52998224725");
+
+        doc.setCpf("...-/ ");
+        assertThat(doc.getCpf()).isNull();
+    }
 }

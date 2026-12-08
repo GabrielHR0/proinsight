@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.NoSuchElementException;
 
@@ -35,6 +36,7 @@ public class PasswordResetService {
     private final RefreshTokenService refreshTokenService;
     private final PasswordEncoder passwordEncoder;
     private final MongoTransactionExecutor transactionExecutor;
+    private final UserPermissionService userPermissionService;
     private final long resetTokenTtlMs;
 
     public PasswordResetService(PasswordResetTokenRepository tokenRepository,
@@ -42,12 +44,14 @@ public class PasswordResetService {
                                 RefreshTokenService refreshTokenService,
                                 PasswordEncoder passwordEncoder,
                                 MongoTransactionExecutor transactionExecutor,
+                                UserPermissionService userPermissionService,
                                 @Value("${security.password-reset-token-ttl-ms:900000}") long resetTokenTtlMs) {
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
         this.refreshTokenService = refreshTokenService;
         this.passwordEncoder = passwordEncoder;
         this.transactionExecutor = transactionExecutor;
+        this.userPermissionService = userPermissionService;
         this.resetTokenTtlMs = resetTokenTtlMs;
     }
 
@@ -84,7 +88,7 @@ public class PasswordResetService {
 
         String newPasswordHash = passwordEncoder.encode(newPassword);
 
-        transactionExecutor.execute(() -> {
+        String userId = transactionExecutor.execute(() -> {
             PasswordResetTokenDocument token = tokenRepository.findByTokenHashAndUsedFalse(tokenHash)
                     .orElseThrow(() -> new NoSuchElementException("Token inválido ou expirado"));
 
@@ -103,11 +107,13 @@ public class PasswordResetService {
             user.setPassword(newPasswordHash);
             user.setFailedLoginAttempts(0);
             user.setLockedUntil(null);
+            user.setTokenValidAfter(Instant.now().truncatedTo(ChronoUnit.MILLIS));
             userRepository.save(user);
 
             refreshTokenService.revokeAllByUserId(user.getId());
-            return null;
+            return user.getId();
         });
+        userPermissionService.evict(userId);
     }
 
     private static String sha256(String value) {

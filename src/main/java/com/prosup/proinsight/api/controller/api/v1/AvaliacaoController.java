@@ -1,6 +1,7 @@
 package com.prosup.proinsight.api.controller.api.v1;
 
 import com.prosup.proinsight.api.annotation.Audited;
+import com.prosup.proinsight.config.TenantCheck;
 import com.prosup.proinsight.api.dto.request.AvaliacaoFuncionalRequest;
 import com.prosup.proinsight.api.dto.request.AvaliacaoImcRequest;
 import com.prosup.proinsight.api.dto.request.AvaliacaoVo2MaxRequest;
@@ -39,6 +40,7 @@ public class AvaliacaoController {
 
     @PostMapping("/vo2max")
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('AVALIACOES_CRIAR')")
     public ResponseEntity<AvaliacaoVo2MaxResponse> avaliarVo2Max(
         @Valid @RequestBody AvaliacaoVo2MaxRequest request
@@ -49,6 +51,7 @@ public class AvaliacaoController {
 
     @PostMapping("/imc")
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('AVALIACOES_CRIAR')")
     public ResponseEntity<AvaliacaoImcResponse> criarImc(
         @Valid @RequestBody AvaliacaoImcRequest request
@@ -59,6 +62,7 @@ public class AvaliacaoController {
 
     @PostMapping("/funcional")
     @Audited
+    @TenantCheck
     @PreAuthorize("hasAuthority('AVALIACOES_CRIAR')")
     public ResponseEntity<AvaliacaoFuncionalResponse> avaliarFuncional(
         @Valid @RequestBody AvaliacaoFuncionalRequest request
@@ -68,6 +72,7 @@ public class AvaliacaoController {
     }
 
     @GetMapping("/{protocoloId}/dados-pre-avaliacao/{clienteId}")
+    @TenantCheck
     @PreAuthorize("hasAuthority('AVALIACOES_LER')")
     public ResponseEntity<DadosPreAvaliacaoResponse> dadosPreAvaliacao(
             @PathVariable String protocoloId,

@@ -3,6 +3,8 @@ package com.prosup.proinsight.infrastructure.persistence.document.composite;
 import com.prosup.proinsight.domain.enums.TipoLimite;
 import org.springframework.data.annotation.TypeAlias;
 
+import java.util.Objects;
+
 @TypeAlias("persistedNivelVo2Max")
 public class PersistedNivelVo2Max extends PersistedLeaf {
 
@@ -64,5 +66,22 @@ public class PersistedNivelVo2Max extends PersistedLeaf {
 
     public void setTipoMax(TipoLimite tipoMax) {
         this.tipoMax = tipoMax;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        PersistedNivelVo2Max that = (PersistedNivelVo2Max) o;
+        return Objects.equals(classificacao, that.classificacao)
+                && Objects.equals(min, that.min)
+                && Objects.equals(max, that.max)
+                && tipoMin == that.tipoMin
+                && tipoMax == that.tipoMax;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(classificacao, min, max, tipoMin, tipoMax);
     }
 }
