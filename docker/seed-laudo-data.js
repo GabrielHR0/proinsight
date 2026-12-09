@@ -2,7 +2,7 @@
 // Popula o MongoDB proinsight_dev com usuários atualizados, academias/tenants,
 // protocolos, clientes e avaliações históricas completas para a Folha de Laudo A4.
 
-const dbName = 'proinsight_dev';
+const dbName = (process.env.SEED_DB || 'proinsight_dev');
 const db = db.getSiblingDB(dbName);
 
 print('--- INICIANDO POPULAÇÃO DE DADOS PARA LAUDO A4 ---');

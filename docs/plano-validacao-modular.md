@@ -587,3 +587,48 @@ normalização formatado/sem máscara, duplicidade global `409`, anti-enumeraç�
 onboarding, `POST /academias` e `PUT /auth/me/academia`. O escopo de cliente por
 academia versus CPF global foi coberto pelo probe `T3-05`
 (`201/409/201/409`).
+
+---
+
+## 11. Execução completa M00-M09 (2026-12-09)
+
+Gate base em working tree limpa:
+
+```text
+./mvnw clean verify
+BUILD SUCCESS
+521 unitários, 0 falhas
+244 ITs/E2EITs, 0 falhas
+```
+
+Probe full (M08), com API key temporária válida para fechar `A17`:
+
+```text
+python scripts/security-probe/probe.py ... --api-key ... --api-key-tenant ... --test-rate-limit
+TOTAL=97  PASS=97  FAIL=0  SKIP=0
+A17=API-KEY PASS
+```
+
+| Módulo | Evidência executada | Resultado |
+|---|---|---|
+| M00 | Links internos de `AGENTS.md`; `git diff --check` | OK; nenhum link ausente |
+| M01 | `scripts/live-validation/run_validation.py --scenario m01`; ITs; probe `AUTHN-401/REFRESH/DEACTIVATE/TENANT-DEACT/PERSONAL-ACAD/ORACULO/ISOLAMENTO` | 62 PASS, 0 FAIL, 1 WARN (compra sem gateway, dívida #31) |
+| M02 | `MongoPropertiesBindingIT`, `SecurityHeadersIT`, `UnauthenticatedAndAuthEntryE2EIT`; probe `A7/A16/E26`; manual Mongo down/up, 406 e headers | 16 ITs; 3 PASS; manual OK |
+| M03 | `OnboardingAndInviteIT`, `TenantAcademiaUnificationE2EIT`, `RealWorldJourneysE2EIT`, `AuthorizationSecurityIT`; probe `E18-E21/E23-E24/F1-F7/T4-J1/T4-J2` | 32 ITs; 13 PASS; `T4-J3` não existe no probe atual (item obsoleto do plano) |
+| M04 | 4 ITs M04; probe `B1-B15/E2-E6`; `T3-05`; manual dos 5 itens | 51 ITs; 21 PASS; 0 falhas manuais |
+| M05 | 9 ITs de clientes/avaliações/rollback; probe `E1-E8/E25-E27/T4-J1/T4-J2` | 30 ITs; 12 PASS; jornadas e rollback cobertos |
+| M06 | `RateLimitSecurityIT`, `RefreshTokenAndSessionLifecycleE2EIT`, `RealWorldJourneysE2EIT`, `AuthIntegrationIT`; probe `I1/C12`; manual 10 falhas → 428 | 53 ITs; 2 PASS; manual OK (428 sem `Retry-After`, token dev 200/401) |
+| M07 | ITs de listagem; `scripts/validation/pagination_smoke.py` | 47 ITs; 29 PASS no smoke (3 páginas, `totalElements` estável, sem duplicatas, cursor inválido 400, header forjado 403) |
+| M08 | Probe full; 244 ITs/E2EITs | 97 PASS, 0 FAIL, 0 SKIP; nenhum teste desativado |
+| M09 | Seed em `proinsight_laudo_validation`; inspeção do blueprint | 6 clientes, 24 avaliações, 2 protocolos; blueprint contém A4, monocromia, branding, dobras, QR/hash. Inspeção visual do PDF pendente: não há frontend/engine de PDF neste repositório |
+
+Observações:
+
+- A API key usada no `A17` foi criada só para a execução e removida do MongoDB
+  ao final; o banco descartável do M09 também foi removido.
+- `T4-J3` citado na seção M03 não existe em `scripts/security-probe/probe.py`;
+  a cobertura equivalente é `T4-J1`/`T4-J2` + `T3-03`.
+- O frontend e a engine de PDF do laudo A4 não estão neste repositório; M09
+  permanece documento + seed, conforme a própria seção do módulo.
+- O aceite formal por módulo (`APROVADO Mxx`) continua sendo o registro do
+  usuário; esta seção registra a validação técnica executada.
