@@ -547,3 +547,43 @@ Observações: 428 sem Retry-After; token dev liberou o login imediatamente.
 ```
 
 Sem esse registro, o módulo permanece `em validação` e não é commitado.
+
+---
+
+## 10. Registro de execução
+
+Execuções realizadas em 2026-12-09 com backend local (`SPRING_PROFILES_ACTIVE=local`,
+captcha em modo dev) e MongoDB via Docker. Evidências descartáveis em
+`target/validation/Mxx/`.
+
+| Módulo | ITs | Probe | Manual | Estado |
+|---|---|---|---|---|
+| M02 | 16 testes, 0 falhas | 3 PASS | Mongo down/up, 406 e headers OK | validado |
+| M03 | 32 testes, 0 falhas | 13 PASS | fluxo coberto pelo probe; bug de header no script manual | validado |
+| M04 | 51 testes, 0 falhas | 20 PASS + `T3-05` PASS | 0 `FALHOU` | validação técnica concluída; aceite formal pendente |
+
+Comandos M04:
+
+```powershell
+./mvnw test-compile failsafe:integration-test failsafe:verify `
+  "-Dit.test=MandatoryCpfModelingE2EIT,InputValidationSecurityIT,AuthIntegrationIT,OnboardingAndInviteIT"
+
+python scripts/security-probe/probe.py `
+  --base http://localhost:8080 --actuator-base http://localhost:8081 `
+  --log-file logs/proinsight.log `
+  --admin-email $env:PROINSIGHT_ADMIN_EMAIL `
+  --admin-password $env:PROINSIGHT_ADMIN_PASSWORD `
+  --jwt-secret $env:JWT_SECRET `
+  --captcha-token dev-captcha-ok `
+  --id B1 --id B2 --id B3 --id B4 --id B5 --id B6 --id B7 --id B8 --id B9 `
+  --id B10 --id B11 --id B12 --id B13 --id B14 --id B15 `
+  --id E2 --id E3 --id E4 --id E5 --id E6 `
+  --json target/validation/M04/probe.json
+```
+
+Cobertura manual M04: CPF obrigatório (sem CPF, vazio, repetido, DV inválido),
+normalização formatado/sem máscara, duplicidade global `409`, anti-enumeração
+(`409` e mensagem genérica idêntica para e-mail/userName/CPF) e CNPJ inválido em
+onboarding, `POST /academias` e `PUT /auth/me/academia`. O escopo de cliente por
+academia versus CPF global foi coberto pelo probe `T3-05`
+(`201/409/201/409`).
