@@ -3,7 +3,10 @@ package com.prosup.proinsight.service;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.prosup.proinsight.api.dto.response.AvaliacaoHistoricoResponse;
+import com.prosup.proinsight.api.dto.response.PageResponse;
 import com.prosup.proinsight.api.dto.response.ReferenciaClassificacaoResponse;
+import com.prosup.proinsight.api.pagination.CursorCodec;
+import com.prosup.proinsight.api.pagination.PageQuery;
 import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.domain.model.ClassificacaoLegivel;
@@ -12,10 +15,12 @@ import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.mapper.TabelaClassificacaoMapper;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -30,6 +35,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +55,7 @@ public class HistoricoAvaliacoesService {
     private final MongoTemplate mongoTemplate;
     private final ProtocoloAvaliacaoRepository protocoloRepository;
     private final ClienteRepository clienteRepository;
+    private final UserRepository userRepository;
     private final TabelaClassificacaoRepository tabelaClassificacaoRepository;
     private final TabelaClassificacaoMapper tabelaClassificacaoMapper;
     private final ReferenciaClassificacaoService referenciaService;
@@ -61,12 +68,14 @@ public class HistoricoAvaliacoesService {
     public HistoricoAvaliacoesService(MongoTemplate mongoTemplate,
                                       ProtocoloAvaliacaoRepository protocoloRepository,
                                       ClienteRepository clienteRepository,
+                                      UserRepository userRepository,
                                       TabelaClassificacaoRepository tabelaClassificacaoRepository,
                                       TabelaClassificacaoMapper tabelaClassificacaoMapper,
                                       ReferenciaClassificacaoService referenciaService) {
         this.mongoTemplate = mongoTemplate;
         this.protocoloRepository = protocoloRepository;
         this.clienteRepository = clienteRepository;
+        this.userRepository = userRepository;
         this.tabelaClassificacaoRepository = tabelaClassificacaoRepository;
         this.tabelaClassificacaoMapper = tabelaClassificacaoMapper;
         this.referenciaService = referenciaService;
@@ -78,11 +87,37 @@ public class HistoricoAvaliacoesService {
         return cache.get(key, k -> buscarNoMongo(clienteId, academiaId));
     }
 
+    /**
+     * Versão paginada no banco, usada pela listagem HTTP. Não usa o cache de
+     * histórico completo para evitar carregar todas as avaliações do cliente.
+     */
+    public PageResponse<AvaliacaoHistoricoResponse> listarPorClientePage(String clienteId, PageQuery pageQuery) {
+        String academiaId = TenantContext.getAcademiaId();
+        Query query = construirQuery(clienteId, academiaId);
+        long total = mongoTemplate.count(query, COLLECTION);
+        int offset = pageQuery.offset();
+        int limit = pageQuery.limit();
+        query.skip(offset).limit(limit);
+        aplicarProjection(query);
+        List<Document> rawDocs = mongoTemplate.find(query, Document.class, COLLECTION);
+        List<AvaliacaoHistoricoResponse> content = mapear(rawDocs, clienteId);
+        boolean hasMore = (long) offset + content.size() < total;
+        String nextCursor = hasMore ? CursorCodec.encodeOffset(offset + limit) : null;
+        return new PageResponse<>(content, nextCursor, hasMore, total);
+    }
+
     public void invalidar(String clienteId) {
         cache.asMap().keySet().removeIf(k -> k.endsWith(":" + clienteId));
     }
 
     private List<AvaliacaoHistoricoResponse> buscarNoMongo(String clienteId, String academiaId) {
+        Query query = construirQuery(clienteId, academiaId);
+        aplicarProjection(query);
+        List<Document> rawDocs = mongoTemplate.find(query, Document.class, COLLECTION);
+        return mapear(rawDocs, clienteId);
+    }
+
+    private Query construirQuery(String clienteId, String academiaId) {
         if (TenantContext.isInHttpRequest() && (academiaId == null || academiaId.isBlank())) {
             throw new AccessDeniedException("Acesso a histórico exige X-Academia-Id");
         }
@@ -90,10 +125,14 @@ public class HistoricoAvaliacoesService {
         if (academiaId != null && !academiaId.isBlank()) {
             criteria = criteria.and("academiaId").is(academiaId);
         }
-        var query = new Query(criteria)
-            .with(Sort.by(Sort.Direction.DESC, "createdAt"));
+        return new Query(criteria).with(Sort.by(Sort.Direction.DESC, "createdAt")
+            .and(Sort.by(Sort.Direction.DESC, "_id")));
+    }
+
+    private void aplicarProjection(Query query) {
         query.fields()
             .include("clienteId")
+            .include("avaliadorId")
             .include("protocoloId")
             .include("createdAt")
             .include("medicoes.tipo")
@@ -128,8 +167,9 @@ public class HistoricoAvaliacoesService {
             .include("medicoes.levantarCaminhar25m")
             .include("medicoes.classificacoes")
             .include("medicoes.percentis");
+    }
 
-        List<Document> rawDocs = mongoTemplate.find(query, Document.class, COLLECTION);
+    private List<AvaliacaoHistoricoResponse> mapear(List<Document> rawDocs, String clienteId) {
         if (rawDocs.isEmpty()) {
             return List.of();
         }
@@ -141,22 +181,43 @@ public class HistoricoAvaliacoesService {
 
         Map<String, ReferenciaClassificacaoResponse> referenciasPorProtocolo =
             montarReferenciasPorProtocolo(protocoloNomes.keySet(), clienteId);
+        Map<String, UserDocument> avaliadores = carregarAvaliadores(rawDocs);
 
         List<AvaliacaoHistoricoResponse> responses = new ArrayList<>(rawDocs.size());
         for (Document doc : rawDocs) {
-            responses.add(toResponse(doc, protocoloNomes, referenciasPorProtocolo));
+            responses.add(toResponse(doc, protocoloNomes, referenciasPorProtocolo, avaliadores));
         }
         return List.copyOf(responses);
     }
 
+    private Map<String, UserDocument> carregarAvaliadores(List<Document> rawDocs) {
+        Set<String> avaliadorIds = new HashSet<>();
+        for (Document doc : rawDocs) {
+            String avaliadorId = doc.getString("avaliadorId");
+            if (avaliadorId != null && !avaliadorId.isBlank()) {
+                avaliadorIds.add(avaliadorId);
+            }
+        }
+        if (avaliadorIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, UserDocument> avaliadores = new HashMap<>();
+        userRepository.findAllById(avaliadorIds)
+            .forEach(avaliador -> avaliadores.put(avaliador.getId(), avaliador));
+        return avaliadores;
+    }
+
     private AvaliacaoHistoricoResponse toResponse(Document doc,
                                                   Map<String, String> protocoloNomes,
-                                                  Map<String, ReferenciaClassificacaoResponse> referenciasPorProtocolo) {
+                                                  Map<String, ReferenciaClassificacaoResponse> referenciasPorProtocolo,
+                                                  Map<String, UserDocument> avaliadores) {
         Object rawId = doc.get("_id");
         String id = rawId instanceof org.bson.types.ObjectId objectId
             ? objectId.toHexString()
             : rawId != null ? rawId.toString() : null;
         String clienteId = doc.getString("clienteId");
+        String avaliadorId = doc.getString("avaliadorId");
+        UserDocument avaliador = avaliadorId != null ? avaliadores.get(avaliadorId) : null;
         String protocoloId = doc.getString("protocoloId");
         Instant createdAt = doc.getDate("createdAt") != null
             ? doc.getDate("createdAt").toInstant()
@@ -183,7 +244,10 @@ public class HistoricoAvaliacoesService {
             classificacao,
             ClassificacaoLegivel.humanizar(classificacao),
             detalhes,
-            referencias
+            referencias,
+            avaliadorId,
+            avaliador != null ? avaliador.getUserName() : null,
+            avaliador != null ? avaliador.getCref() : null
         );
     }
 

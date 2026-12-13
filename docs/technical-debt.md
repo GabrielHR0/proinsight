@@ -22,7 +22,8 @@
 
 ## 33. Paginação de listagens em memória
 
-- **Status:** Pendente
-- **Problema:** Os endpoints migrados para `PageResponse` (clientes, avaliações, planos, preços, tenants, convites, protocolos, tabelas) carregam a lista completa do repositório e fatiam em memória via `PaginationSupport.page`.
-- **Impacto:** Memória e latência crescem com o volume do tenant; aceitável para catálogos pequenos e limitados, mas não para históricos grandes.
-- **Próximo passo:** Expor `Pageable`/keyset nos repositórios e usar `PaginationSupport.fromSpringPage`. O contrato (`content`, `nextCursor`, `hasMore`, `totalElements`) já suporta essa troca sem quebrar clientes.
+- **Status:** Mitigado nos históricos não limitados
+- **Problema:** Parte dos endpoints migrados para `PageResponse` (planos, preços, tenants, convites, protocolos, tabelas e vínculos por dono) ainda carrega a lista completa do repositório e fatia em memória via `PaginationSupport.page`.
+- **Mitigação:** Clientes, usuários globais (`/admin/users`) e histórico de avaliações por cliente agora paginam no MongoDB (`Pageable`/`skip`+`limit` + `count`) e usam `PaginationSupport.fromSpringPage`/contrato único. O histórico usa cursor opaco (`CursorCodec`) e desempate por `_id` para ordenação estável.
+- **Impacto remanescente:** As listas em memória restantes são catálogos pequenos (planos, preços, protocolos, tabelas) ou limitadas pelo plano/vínculo (tenants por dono, membros, convites), então o custo é desprezível.
+- **Próximo passo:** Se algum catálogo crescer, expor `Pageable` nos repositórios correspondentes e reutilizar o mesmo contrato. Migrar para keyset real (`createdAt` + `_id`) caso o volume de históricos justifique evitar `skip` profundo.

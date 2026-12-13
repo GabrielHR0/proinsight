@@ -6,6 +6,9 @@ import com.prosup.proinsight.api.dto.request.ClienteRequest;
 import com.prosup.proinsight.api.dto.response.AvaliacaoImcResponse;
 import com.prosup.proinsight.api.dto.response.ClienteComImcResponse;
 import com.prosup.proinsight.api.dto.response.ClienteResponse;
+import com.prosup.proinsight.api.dto.response.PageResponse;
+import com.prosup.proinsight.api.pagination.PageQuery;
+import com.prosup.proinsight.api.pagination.PaginationSupport;
 import com.prosup.proinsight.config.TenantCheck;
 import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.model.CustomUserDetails;
@@ -23,6 +26,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import com.prosup.proinsight.infrastructure.transaction.MongoTransactionExecutor;
 import com.prosup.proinsight.service.handler.AvaliacaoImcHandler;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -208,6 +215,24 @@ public class ClienteService {
     }
 
     @TenantCheck
+    public PageResponse<ClienteResponse> listPage(PageQuery query) {
+        String tenantId = TenantContext.getAcademiaId();
+        Pageable pageable = toPageable(query);
+        Page<ClienteDocument> page;
+        if (isStaffSharingRestricted(tenantId)) {
+            String currentUserId = getCurrentUserId();
+            if (currentUserId == null) {
+                return PageResponse.empty();
+            }
+            page = clienteRepository.findByAvaliadorIdAndAcademiaId(
+                currentUserId, tenantId, pageable);
+        } else {
+            page = clienteRepository.findByAcademiaId(tenantId, pageable);
+        }
+        return PaginationSupport.fromSpringPage(page.map(clienteMapper::toResponse));
+    }
+
+    @TenantCheck
     public ClienteResponse findById(String id) {
         var doc = fetchScoped(id);
         return clienteMapper.toResponse(doc);
@@ -234,6 +259,27 @@ public class ClienteService {
     }
 
     @TenantCheck
+    public PageResponse<ClienteResponse> findByAcademiaIdPage(String academiaId, PageQuery query) {
+        String contextId = TenantContext.getAcademiaId();
+        if (contextId != null && !contextId.isBlank() && !contextId.equals(academiaId)) {
+            throw new AccessDeniedException("Acesso à academia não permitido");
+        }
+        Pageable pageable = toPageable(query);
+        Page<ClienteDocument> page;
+        if (isStaffSharingRestricted(academiaId)) {
+            String currentUserId = getCurrentUserId();
+            if (currentUserId == null) {
+                return PageResponse.empty();
+            }
+            page = clienteRepository.findByAvaliadorIdAndAcademiaId(
+                currentUserId, academiaId, pageable);
+        } else {
+            page = clienteRepository.findByAcademiaId(academiaId, pageable);
+        }
+        return PaginationSupport.fromSpringPage(page.map(clienteMapper::toResponse));
+    }
+
+    @TenantCheck
     public List<ClienteResponse> findByAvaliadorId(String avaliadorId) {
         String tenantId = TenantContext.getAcademiaId();
         if (isStaffSharingRestricted(tenantId)) {
@@ -245,6 +291,26 @@ public class ClienteService {
         return clienteRepository.findByAvaliadorIdAndAcademiaId(avaliadorId, tenantId).stream()
             .map(clienteMapper::toResponse)
             .toList();
+    }
+
+    @TenantCheck
+    public PageResponse<ClienteResponse> findByAvaliadorIdPage(String avaliadorId, PageQuery query) {
+        String tenantId = TenantContext.getAcademiaId();
+        if (isStaffSharingRestricted(tenantId)) {
+            String currentUserId = getCurrentUserId();
+            if (currentUserId == null || !currentUserId.equals(avaliadorId)) {
+                throw new AccessDeniedException("Acesso a clientes de outro avaliador não permitido");
+            }
+        }
+        Page<ClienteDocument> page = clienteRepository.findByAvaliadorIdAndAcademiaId(
+            avaliadorId, tenantId, toPageable(query));
+        return PaginationSupport.fromSpringPage(page.map(clienteMapper::toResponse));
+    }
+
+    private static Pageable toPageable(PageQuery query) {
+        int pageNumber = query.offset() / query.limit();
+        return PageRequest.of(
+            pageNumber, query.limit(), Sort.by(Sort.Direction.ASC, "fullName"));
     }
 
     @TenantCheck

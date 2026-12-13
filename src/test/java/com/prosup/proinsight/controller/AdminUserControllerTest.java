@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -53,15 +56,19 @@ class AdminUserControllerTest {
     void deveListarTodosOsUsuarios() throws Exception {
         UserDocument u1 = new UserDocument("u-1", "admin", "admin@sec.com", "hash", Map.of(), true);
         UserDocument u2 = new UserDocument("u-2", "beta", "beta@sec.com", "hash", Map.of(), true);
-        when(userRepository.findAll()).thenReturn(List.of(u1, u2));
+        PageImpl<UserDocument> page = new PageImpl<>(
+                List.of(u1, u2), PageRequest.of(0, 20), 2);
+        when(userRepository.findAll(any(Pageable.class))).thenReturn(page);
 
         mockMvc.perform(get("/admin/users"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].email").value("admin@sec.com"))
-                .andExpect(jsonPath("$.content[1].email").value("beta@sec.com"));
+                .andExpect(jsonPath("$.content[1].email").value("beta@sec.com"))
+                .andExpect(jsonPath("$.hasMore").value(false))
+                .andExpect(jsonPath("$.totalElements").value(2));
 
-        verify(userRepository).findAll();
+        verify(userRepository).findAll(any(Pageable.class));
     }
 
     @Test

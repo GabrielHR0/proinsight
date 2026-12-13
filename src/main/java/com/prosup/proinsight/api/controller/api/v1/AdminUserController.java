@@ -9,14 +9,16 @@ import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.service.RefreshTokenService;
 import com.prosup.proinsight.service.UserPermissionService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -48,12 +50,13 @@ public class AdminUserController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer page) {
-        List<UserDocument> users = userRepository.findAll();
-        List<AdminUserResponse> response = users.stream()
-                .map(this::toResponse)
-                .sorted(Comparator.comparing(AdminUserResponse::createdAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
-        return ResponseEntity.ok(PaginationSupport.page(response, PageQuery.of(size, cursor, page)));
+        PageQuery query = PageQuery.of(size, cursor, page);
+        Pageable pageable = PageRequest.of(
+                query.offset() / query.limit(),
+                query.limit(),
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id")));
+        Page<UserDocument> users = userRepository.findAll(pageable);
+        return ResponseEntity.ok(PaginationSupport.fromSpringPage(users.map(this::toResponse)));
     }
 
     @GetMapping("/{id}")

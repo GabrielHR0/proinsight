@@ -17,5 +17,8 @@ public record AvaliacaoHistoricoResponse(
     @JsonProperty("classificacao") String classificacao,
     @JsonProperty("classificacao_legivel") String classificacaoLegivel,
     @JsonProperty("detalhes") Map<String, Object> detalhes,
-    @JsonProperty("referencias") ReferenciaClassificacaoResponse referencias
+    @JsonProperty("referencias") ReferenciaClassificacaoResponse referencias,
+    @JsonProperty("avaliador_id") String avaliadorId,
+    @JsonProperty("avaliador_nome") String avaliadorNome,
+    @JsonProperty("avaliador_cref") String avaliadorCref
 ) {}

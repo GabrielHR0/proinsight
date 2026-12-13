@@ -9,7 +9,6 @@ import com.prosup.proinsight.api.dto.response.ClienteComImcResponse;
 import com.prosup.proinsight.api.dto.response.ClienteResponse;
 import com.prosup.proinsight.api.dto.response.PageResponse;
 import com.prosup.proinsight.api.pagination.PageQuery;
-import com.prosup.proinsight.api.pagination.PaginationSupport;
 import com.prosup.proinsight.service.ClienteService;
 import com.prosup.proinsight.service.handler.ListagemAvaliacaoHandler;
 import jakarta.validation.Valid;
@@ -70,7 +69,7 @@ public class ClienteController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer page) {
-        return PaginationSupport.page(clienteService.listAll(), PageQuery.of(size, cursor, page));
+        return clienteService.listPage(PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/{id}")
@@ -97,9 +96,8 @@ public class ClienteController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer page) {
-        return PaginationSupport.page(
-                clienteService.findByAcademiaId(academiaId),
-                PageQuery.of(size, cursor, page));
+        return clienteService.findByAcademiaIdPage(
+                academiaId, PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/por-avaliador/{avaliadorId}")
@@ -109,9 +107,8 @@ public class ClienteController {
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer page) {
-        return PaginationSupport.page(
-                clienteService.findByAvaliadorId(avaliadorId),
-                PageQuery.of(size, cursor, page));
+        return clienteService.findByAvaliadorIdPage(
+                avaliadorId, PageQuery.of(size, cursor, page));
     }
 
     @GetMapping("/{clienteId}/avaliacoes")
@@ -123,8 +120,7 @@ public class ClienteController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) Integer page) {
         clienteService.validarAcessoCliente(clienteId);
-        return PaginationSupport.page(
-                listagemHandler.listarPorCliente(clienteId),
-                PageQuery.of(size, cursor, page));
+        return listagemHandler.listarPorCliente(
+                clienteId, PageQuery.of(size, cursor, page));
     }
 }

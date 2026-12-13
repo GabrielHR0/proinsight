@@ -199,6 +199,35 @@ def main() -> int:
     status, _, _ = api.request("GET", "/api/v1/clientes", token=token, tenant="foreign-tenant-id")
     check(report, "forged-header", status in (403, 404), f"forged X-Academia-Id -> {status}")
 
+    # Histórico de avaliações pagina no MongoDB (count + skip/limit + projection).
+    status, _, body = api.request(
+        "GET", f"/api/v1/clientes/{created_ids[0]}/avaliacoes?size=1", token=token, tenant=tenant)
+    check(report, "history-status", status == 200, f"GET /clientes/{{id}}/avaliacoes -> {status}")
+    check(
+        report,
+        "history-contract",
+        set(body) >= {"content", "nextCursor", "hasMore", "totalElements"},
+        f"keys={sorted(body)}",
+    )
+    check(
+        report,
+        "history-empty",
+        body.get("content") == [] and body.get("hasMore") is False
+        and body.get("nextCursor") is None and body.get("totalElements") == 0,
+        f"content={len(body.get('content', []))} hasMore={body.get('hasMore')} "
+        f"total={body.get('totalElements')}",
+    )
+    status, headers, _ = api.request(
+        "GET", f"/api/v1/clientes/{created_ids[0]}/avaliacoes?cursor=not-a-valid-cursor",
+        token=token, tenant=tenant)
+    ctype = headers.get("Content-Type", "")
+    check(
+        report,
+        "history-invalid-cursor",
+        status == 400 and "application/problem+json" in ctype,
+        f"invalid cursor -> {status} {ctype}",
+    )
+
     out = Path(args.report)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")

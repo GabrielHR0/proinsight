@@ -2,6 +2,8 @@ package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.response.AvaliacaoHistoricoResponse;
 import com.prosup.proinsight.api.dto.response.NivelReferenciaResponse;
+import com.prosup.proinsight.api.pagination.CursorCodec;
+import com.prosup.proinsight.api.pagination.PageQuery;
 import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.domain.enums.TipoLimite;
@@ -14,10 +16,12 @@ import com.prosup.proinsight.domain.model.composite.tabelas.TabelaSexo;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.mapper.TabelaClassificacaoMapper;
 import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
@@ -51,6 +55,7 @@ class HistoricoAvaliacoesServiceTest {
     @Mock private MongoTemplate mongoTemplate;
     @Mock private ProtocoloAvaliacaoRepository protocoloRepository;
     @Mock private ClienteRepository clienteRepository;
+    @Mock private UserRepository userRepository;
     @Mock private TabelaClassificacaoRepository tabelaClassificacaoRepository;
     @Mock private TabelaClassificacaoMapper tabelaClassificacaoMapper;
     private final ReferenciaClassificacaoService referenciaService = new ReferenciaClassificacaoService();
@@ -60,7 +65,8 @@ class HistoricoAvaliacoesServiceTest {
     @BeforeEach
     void setUp() {
         service = new HistoricoAvaliacoesService(mongoTemplate, protocoloRepository,
-            clienteRepository, tabelaClassificacaoRepository, tabelaClassificacaoMapper, referenciaService);
+            clienteRepository, userRepository, tabelaClassificacaoRepository,
+            tabelaClassificacaoMapper, referenciaService);
         TenantContext.setAcademiaId("acad-1");
     }
 
@@ -81,9 +87,10 @@ class HistoricoAvaliacoesServiceTest {
 
         assertThat(query.getQueryObject()).isEqualTo(new Document("clienteId", "cliente-1")
             .append("academiaId", "acad-1"));
-        assertThat(query.getSortObject()).isEqualTo(new Document("createdAt", -1));
+        assertThat(query.getSortObject()).isEqualTo(new Document("createdAt", -1).append("_id", -1));
         assertThat(query.getFieldsObject()).isEqualTo(new Document()
             .append("clienteId", 1)
+            .append("avaliadorId", 1)
             .append("protocoloId", 1)
             .append("createdAt", 1)
             .append("medicoes.tipo", 1)
@@ -145,6 +152,27 @@ class HistoricoAvaliacoesServiceTest {
         assertThat(r.detalhes()).containsEntry("velocidadeKmh", 6.0)
             .containsEntry("inclinacaoPercent", 1.0)
             .containsEntry("observacoes", "Wizard");
+    }
+
+    @Test
+    void deveEnriquecerHistoricoComNomeECrefDoAvaliador() {
+        var doc = docVo2Max();
+        doc.append("avaliadorId", "avaliador-1");
+        when(protocoloRepository.findAll()).thenReturn(List.of());
+        when(mongoTemplate.find(any(), eq(Document.class), eq("avaliacoesFisicas")))
+            .thenReturn(List.of(doc));
+
+        var avaliador = new UserDocument();
+        avaliador.setId("avaliador-1");
+        avaliador.setUserName("Prof. Ana");
+        avaliador.setCref("123456-G/SP");
+        when(userRepository.findAllById(any())).thenReturn(List.of(avaliador));
+
+        AvaliacaoHistoricoResponse r = service.listarPorCliente("cliente-1").get(0);
+
+        assertThat(r.avaliadorId()).isEqualTo("avaliador-1");
+        assertThat(r.avaliadorNome()).isEqualTo("Prof. Ana");
+        assertThat(r.avaliadorCref()).isEqualTo("123456-G/SP");
     }
 
     @Test
@@ -211,6 +239,47 @@ class HistoricoAvaliacoesServiceTest {
             .containsEntry("SENTAR_LEVANTAR_30S", 40)
             .containsEntry("MARCHA_ESTACIONARIA_2MIN", 60)
             .containsEntry("FLEXAO_COTOVELO_30S", 50);
+    }
+
+    @Test
+    void devePaginarHistoricoNoBancoComSkipLimitCursorEHasMore() {
+        when(mongoTemplate.count(any(Query.class), eq("avaliacoesFisicas"))).thenReturn(5L);
+        when(protocoloRepository.findAll()).thenReturn(List.of());
+        when(mongoTemplate.find(any(Query.class), eq(Document.class), eq("avaliacoesFisicas")))
+            .thenReturn(List.of(docImc()));
+
+        var page = service.listarPorClientePage("cliente-1", PageQuery.of(2, null, null));
+
+        assertThat(page.content()).hasSize(1);
+        assertThat(page.hasMore()).isTrue();
+        assertThat(page.totalElements()).isEqualTo(5L);
+        assertThat(page.nextCursor()).isEqualTo(CursorCodec.encodeOffset(2));
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Document.class), eq("avaliacoesFisicas"));
+        assertThat(captor.getValue().getSkip()).isZero();
+        assertThat(captor.getValue().getLimit()).isEqualTo(2);
+    }
+
+    @Test
+    void deveRetornarUltimaPaginaSemCursorQuandoNaoHaMaisItens() {
+        when(mongoTemplate.count(any(Query.class), eq("avaliacoesFisicas"))).thenReturn(5L);
+        when(protocoloRepository.findAll()).thenReturn(List.of());
+        when(mongoTemplate.find(any(Query.class), eq(Document.class), eq("avaliacoesFisicas")))
+            .thenReturn(List.of(docImc()));
+
+        var page = service.listarPorClientePage(
+            "cliente-1", PageQuery.of(2, CursorCodec.encodeOffset(4), null));
+
+        assertThat(page.content()).hasSize(1);
+        assertThat(page.hasMore()).isFalse();
+        assertThat(page.nextCursor()).isNull();
+        assertThat(page.totalElements()).isEqualTo(5L);
+
+        ArgumentCaptor<Query> captor = ArgumentCaptor.forClass(Query.class);
+        verify(mongoTemplate).find(captor.capture(), eq(Document.class), eq("avaliacoesFisicas"));
+        assertThat(captor.getValue().getSkip()).isEqualTo(4);
+        assertThat(captor.getValue().getLimit()).isEqualTo(2);
     }
 
     @Test
