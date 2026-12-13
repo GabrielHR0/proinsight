@@ -46,7 +46,7 @@ public class AquecimentoMapper {
                 a.setObservacoes(doc.getObservacoes());
                 yield a;
             }
-            case IMC, AVALIACAO_FUNCIONAL_IDOSO -> null;
+            case IMC, BIOIMPEDANCIA, AVALIACAO_FUNCIONAL_IDOSO -> null;
         };
     }
 }

@@ -182,6 +182,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/plans", "/api/v1/plans/**", "/plans", "/plans/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/prices", "/api/v1/prices/**", "/prices", "/prices/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/prices/*/calculate", "/prices/*/calculate").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/laudos/verificacao/**", "/laudos/verificacao/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/plans", "/api/v1/plans/**", "/plans", "/plans/**").hasAuthority("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/plans", "/api/v1/plans/**", "/plans", "/plans/**").hasAuthority("SUPER_ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/plans", "/api/v1/plans/**", "/plans", "/plans/**").hasAuthority("SUPER_ADMIN")

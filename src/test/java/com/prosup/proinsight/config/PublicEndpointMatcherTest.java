@@ -38,4 +38,17 @@ class PublicEndpointMatcherTest {
         assertThat(PublicEndpointMatcher.isAuthPermitAll(protectedReq)).isFalse();
         assertThat(PublicEndpointMatcher.isCatalogOrHealthPermitAll(protectedReq)).isFalse();
     }
+
+    @Test
+    @DisplayName("Permite GET publico apenas para verificacao de laudo")
+    void allowsOnlyGetForLaudoVerification() {
+        var verification = new MockHttpServletRequest("GET", "/api/v1/laudos/verificacao/codigo-123");
+        assertThat(PublicEndpointMatcher.isCatalogOrHealthPermitAll(verification)).isTrue();
+
+        var post = new MockHttpServletRequest("POST", "/api/v1/laudos/verificacao/codigo-123");
+        assertThat(PublicEndpointMatcher.isCatalogOrHealthPermitAll(post)).isFalse();
+
+        var pdf = new MockHttpServletRequest("GET", "/api/v1/laudos/av-1/pdf");
+        assertThat(PublicEndpointMatcher.isCatalogOrHealthPermitAll(pdf)).isFalse();
+    }
 }

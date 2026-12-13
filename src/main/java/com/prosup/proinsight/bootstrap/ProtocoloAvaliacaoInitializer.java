@@ -24,6 +24,7 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
 
     private static final String CATEGORIA_VO2_MAX = "VO2_MAX";
     private static final String CATEGORIA_IMC = "IMC";
+    private static final String CATEGORIA_BIOIMPEDANCIA = "BIOIMPEDANCIA";
     private static final String CATEGORIA_FUNCIONAL = "FUNCIONAL";
 
     private final ProtocoloAvaliacaoRepository repository;
@@ -42,6 +43,7 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
         criarCooper();
         criarEsteiraIncremental();
         criarImc();
+        criarBioimpedancia();
         criarAvaliacaoFuncionalIdoso();
     }
 
@@ -87,6 +89,30 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
         doc.setCalculadora("IMC = peso_kg / altura_m²");
         doc.setUnidadeMedida("kg/m²");
         doc.setEquipamentoNecessario("Balança calibrada, estadiômetro");
+        saveIfChanged(doc);
+    }
+
+    private void criarBioimpedancia() {
+        var doc = criarBasico("protocolo_bioimpedancia", "Bioimpedancia",
+            CATEGORIA_BIOIMPEDANCIA, true, Protocolo.BIOIMPEDANCIA, null, null);
+        doc.setDescricao(
+            "Analise de composicao corporal por bioimpedancia eletrica, com registro dos valores "
+                + "fornecidos pelo equipamento calibrado."
+        );
+        doc.setCalculadora(
+            "Massa gorda (kg) = peso (kg) x percentual de gordura / 100; "
+                + "massa magra (kg) = peso (kg) - massa gorda (kg)."
+        );
+        doc.setReferenciaBibliografica(
+            "ACSM. Diretrizes do ACSM para os testes de esforco e sua prescricao. "
+                + "10. ed. Rio de Janeiro: Guanabara Koogan, 2018."
+        );
+        doc.setUnidadeMedida("kg, %, kcal");
+        doc.setEquipamentoNecessario("Balanca de bioimpedancia calibrada");
+        doc.setObservacoes(
+            "Registrar apenas valores medidos pelo equipamento. Nao estimar dobras cutaneas, "
+                + "perimetros ou agua corporal quando o equipamento nao fornecer."
+        );
         saveIfChanged(doc);
     }
 

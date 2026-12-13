@@ -12,7 +12,6 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @Document(collection = "avaliacoesFisicas")
 @ScopedByAcademia
@@ -37,6 +36,12 @@ public class AvaliacaoFisicaDocument {
 
     private String protocoloId;
     private List<MedicaoDocument> medicoes = new ArrayList<>();
+
+    @Indexed(unique = true, sparse = true)
+    private String verificationCode;
+
+    private String laudoSignature;
+    private Instant laudoEmitidoEm;
 
     @CreatedDate
     private Instant createdAt;
@@ -109,5 +114,29 @@ public class AvaliacaoFisicaDocument {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getVerificationCode() {
+        return verificationCode;
+    }
+
+    public void setVerificationCode(String verificationCode) {
+        this.verificationCode = verificationCode;
+    }
+
+    public String getLaudoSignature() {
+        return laudoSignature;
+    }
+
+    public void setLaudoSignature(String laudoSignature) {
+        this.laudoSignature = laudoSignature;
+    }
+
+    public Instant getLaudoEmitidoEm() {
+        return laudoEmitidoEm;
+    }
+
+    public void setLaudoEmitidoEm(Instant laudoEmitidoEm) {
+        this.laudoEmitidoEm = laudoEmitidoEm;
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.data.annotation.TypeAlias;
 public class MedicaoBioimpedanciaDocument extends MedicaoDocument {
 
     private Double pesoKg;
+    private Integer alturaCm;
     private Double percentualGordura;
     private Double massaMagraKg;
     private Double massaGordaKg;
@@ -25,6 +26,14 @@ public class MedicaoBioimpedanciaDocument extends MedicaoDocument {
 
     public void setPesoKg(Double pesoKg) {
         this.pesoKg = pesoKg;
+    }
+
+    public Integer getAlturaCm() {
+        return alturaCm;
+    }
+
+    public void setAlturaCm(Integer alturaCm) {
+        this.alturaCm = alturaCm;
     }
 
     public Double getPercentualGordura() {

@@ -53,6 +53,11 @@ final class PublicEndpointMatcher {
             "/prices/*/calculate"
     );
 
+    private static final List<String> LAUDO_VERIFICATION_GET_PATTERNS = List.of(
+            "/api/v1/laudos/verificacao/**",
+            "/laudos/verificacao/**"
+    );
+
     private PublicEndpointMatcher() {
     }
 
@@ -69,6 +74,11 @@ final class PublicEndpointMatcher {
         String method = request.getMethod();
         if ("GET".equalsIgnoreCase(method)) {
             for (String pattern : CATALOG_GET_PATTERNS) {
+                if (PATH_MATCHER.match(pattern, path)) {
+                    return true;
+                }
+            }
+            for (String pattern : LAUDO_VERIFICATION_GET_PATTERNS) {
                 if (PATH_MATCHER.match(pattern, path)) {
                     return true;
                 }

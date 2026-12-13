@@ -1,0 +1,163 @@
+package com.prosup.proinsight.service.laudo;
+
+import com.prosup.proinsight.AbstractIntegrationTest;
+import com.prosup.proinsight.api.dto.response.LaudoVerificacaoResponse;
+import com.prosup.proinsight.config.TenantContext;
+import com.prosup.proinsight.domain.enums.Protocolo;
+import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
+import com.prosup.proinsight.infrastructure.persistence.repository.AvaliacaoFisicaRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.ClienteRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
+import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class LaudoIntegrationIT extends AbstractIntegrationTest {
+
+    @Autowired
+    private LaudoService laudoService;
+    @Autowired
+    private AvaliacaoFisicaRepository avaliacaoRepository;
+    @Autowired
+    private ClienteRepository clienteRepository;
+    @Autowired
+    private UserRepository userRepository;
+    @Autowired
+    private ProtocoloAvaliacaoRepository protocoloRepository;
+
+    private String avaliacaoId;
+    private String clienteId;
+    private String avaliadorId;
+    private String protocoloId;
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
+        if (avaliacaoId != null) {
+            avaliacaoRepository.deleteById(avaliacaoId);
+        }
+        if (clienteId != null) {
+            clienteRepository.deleteById(clienteId);
+        }
+        if (avaliadorId != null) {
+            userRepository.deleteById(avaliadorId);
+        }
+        if (protocoloId != null) {
+            protocoloRepository.deleteById(protocoloId);
+        }
+    }
+
+    @Test
+    @DisplayName("emite PDF real, persiste codigo/assinatura e detecta adulteracao na verificacao publica")
+    void deveEmitirEVerificarLaudoComPersistenciaReal() {
+        String academiaId = "academia-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("Avaliador " + suffix);
+        avaliador.setEmail("avaliador-" + suffix + "@proinsight.test");
+        avaliador.setPassword("{noop}segredo");
+        avaliador.setCref("CREF-" + suffix);
+        avaliador = userRepository.save(avaliador);
+        avaliadorId = avaliador.getId();
+
+        ClienteDocument cliente = new ClienteDocument();
+        cliente.setFullName("Maria Integracao");
+        cliente.setEmail("maria-" + suffix + "@proinsight.test");
+        cliente.setDataNascimento(LocalDate.of(1990, 5, 20));
+        cliente.setAcademiaId(academiaId);
+        cliente.setAvaliadorId(avaliador.getId());
+        cliente = clienteRepository.save(cliente);
+        clienteId = cliente.getId();
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setNome("VO2max - Cooper 12 min");
+        protocolo.setCategoria("cardiorrespiratorio");
+        protocolo.setProtocolo(Protocolo.COOPER);
+        protocolo.setStrategyKey("vo2max");
+        protocolo = protocoloRepository.save(protocolo);
+        protocoloId = protocolo.getId();
+
+        MedicaoVo2MaxDocument medicao = new MedicaoVo2MaxDocument();
+        medicao.setMedidoEm(Instant.parse("2026-11-15T10:30:00Z"));
+        medicao.setProtocolo(Protocolo.COOPER);
+        medicao.setDistanciaMetros(2400);
+        medicao.setTempoSegundos(720);
+        medicao.setFrequenciaCardiacaBpm(172);
+        medicao.setPesoKg(68.4);
+        medicao.setVo2MaxCalculado(42.5);
+        medicao.setMetsCalculado(12.1);
+        medicao.setClassificacaoVo2("Bom");
+        medicao.setObservacoes("Teste realizado em esteira");
+
+        AvaliacaoFisicaDocument avaliacao = new AvaliacaoFisicaDocument();
+        avaliacao.setClienteId(cliente.getId());
+        avaliacao.setAvaliadorId(avaliador.getId());
+        avaliacao.setProtocoloId(protocolo.getId());
+        avaliacao.setAcademiaId(academiaId);
+        avaliacao.setMedicoes(List.of(medicao));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+        avaliacaoId = avaliacao.getId();
+        // @CreatedDate do Spring Data sobrescreve o valor no insert; fixamos a data
+        // em um update para tornar a assercao deterministica.
+        avaliacao.setCreatedAt(Instant.parse("2026-11-15T10:00:00Z"));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+
+        TenantContext.setAcademiaId(academiaId);
+
+        byte[] pdf = laudoService.gerarPdf(avaliacaoId);
+
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        assertThat(pdf.length).isGreaterThan(4_000);
+
+        AvaliacaoFisicaDocument emitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(emitida.getVerificationCode()).isNotBlank().hasSize(24);
+        assertThat(emitida.getLaudoSignature()).matches("[0-9a-f]{64}");
+        assertThat(emitida.getLaudoEmitidoEm()).isNotNull();
+
+        String codigo = emitida.getVerificationCode();
+        LaudoVerificacaoResponse verificacao = laudoService.verificar(codigo);
+
+        assertThat(verificacao.integro()).isTrue();
+        assertThat(verificacao.clienteNome()).isEqualTo("Maria Integracao");
+        assertThat(verificacao.protocoloNome()).isEqualTo("VO2max - Cooper 12 min");
+        assertThat(verificacao.tipo()).isEqualTo("Avaliacao cardiorrespiratoria");
+        assertThat(verificacao.unidade()).isEqualTo("mL/kg/min");
+        assertThat(verificacao.valor()).isEqualTo(42.5);
+        assertThat(verificacao.classificacao()).isEqualTo("Bom");
+        assertThat(verificacao.avaliadorNome()).isEqualTo(avaliador.getUserName());
+        assertThat(verificacao.avaliadorCref()).isEqualTo(avaliador.getCref());
+        assertThat(verificacao.dataAvaliacao()).isEqualTo("15/11/2026");
+        assertThat(verificacao.emitidoEm()).isNotBlank();
+
+        byte[] segundoPdf = laudoService.gerarPdf(avaliacaoId);
+        assertThat(segundoPdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        AvaliacaoFisicaDocument reemitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(reemitida.getVerificationCode()).isEqualTo(codigo);
+        assertThat(reemitida.getLaudoSignature()).isEqualTo(emitida.getLaudoSignature());
+
+        MedicaoVo2MaxDocument medicaoAdulterada =
+            (MedicaoVo2MaxDocument) reemitida.getMedicoes().get(0);
+        medicaoAdulterada.setVo2MaxCalculado(99.9);
+        reemitida.setMedicoes(List.of(medicaoAdulterada));
+        avaliacaoRepository.save(reemitida);
+
+        LaudoVerificacaoResponse adulterada = laudoService.verificar(codigo);
+        assertThat(adulterada.integro()).isFalse();
+        assertThat(adulterada.valor()).isEqualTo(99.9);
+    }
+}

@@ -47,7 +47,7 @@ class ProtocoloAvaliacaoInitializerTest {
     }
 
     @Test
-    @DisplayName("Primeira execução salva 4 protocolos e segunda execução idêntica não regrava")
+    @DisplayName("Primeira execução salva 5 protocolos e segunda execução idêntica não regrava")
     void secondRunWithUnchangedProtocolsSkipsSaves() {
         Map<String, ProtocoloAvaliacaoDocument> store = new HashMap<>();
 
@@ -59,8 +59,8 @@ class ProtocoloAvaliacaoInitializerTest {
         });
 
         initializer.run();
-        assertThat(store).hasSize(4);
-        verify(repository, times(4)).save(any(ProtocoloAvaliacaoDocument.class));
+        assertThat(store).hasSize(5);
+        verify(repository, times(5)).save(any(ProtocoloAvaliacaoDocument.class));
 
         clearInvocations(repository);
 

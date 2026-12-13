@@ -9,6 +9,7 @@ import com.prosup.proinsight.api.dto.response.ClassificacaoVo2Max;
 import com.prosup.proinsight.api.handler.AvaliacaoFuncionalException;
 import com.prosup.proinsight.api.handler.GlobalExceptionHandler;
 import com.prosup.proinsight.service.PreAvaliacaoService;
+import com.prosup.proinsight.service.handler.AvaliacaoBioimpedanciaHandler;
 import com.prosup.proinsight.service.handler.AvaliacaoFuncionalHandler;
 import com.prosup.proinsight.service.handler.AvaliacaoImcHandler;
 import com.prosup.proinsight.service.handler.AvaliacaoVo2MaxHandler;
@@ -40,6 +41,9 @@ class AvaliacaoControllerValidationTest {
     private AvaliacaoImcHandler imcHandler;
 
     @Mock
+    private AvaliacaoBioimpedanciaHandler bioimpedanciaHandler;
+
+    @Mock
     private AvaliacaoFuncionalHandler funcionalHandler;
 
     @Mock
@@ -49,7 +53,7 @@ class AvaliacaoControllerValidationTest {
 
     @BeforeEach
     void setUp() {
-        var controller = new AvaliacaoController(handler, imcHandler, funcionalHandler, preAvaliacaoService);
+        var controller = new AvaliacaoController(handler, imcHandler, bioimpedanciaHandler, funcionalHandler, preAvaliacaoService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

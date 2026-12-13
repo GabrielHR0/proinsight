@@ -9,4 +9,6 @@ import java.util.Optional;
 @Repository
 public interface AvaliacaoFisicaRepository extends MongoRepository<AvaliacaoFisicaDocument, String> {
     Optional<AvaliacaoFisicaDocument> findFirstByClienteIdAndProtocoloIdOrderByCreatedAtDesc(String clienteId, String protocoloId);
+
+    Optional<AvaliacaoFisicaDocument> findByVerificationCode(String verificationCode);
 }
