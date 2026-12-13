@@ -2,6 +2,7 @@ package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.request.MinhaAcademiaRequest;
 import com.prosup.proinsight.api.dto.request.TenantRequest;
+import com.prosup.proinsight.api.dto.response.TenantMemberResponse;
 import com.prosup.proinsight.api.dto.response.TenantResponse;
 import com.prosup.proinsight.bootstrap.PlanInitializer;
 import com.prosup.proinsight.bootstrap.RoleInitializer;
@@ -204,6 +205,39 @@ class TenantServiceTest {
         assertThatThrownBy(() -> tenantService.addMember("tenant-1", "staff-2"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Limite de membros da equipe (2) atingido");
+    }
+
+    @Test
+    @DisplayName("listMembers inclui owner, prioriza proprietário e resolve apenas roles do tenant")
+    void listMembers_incluiOwnerEResolveRolesDoTenant() {
+        TenantDocument tenant = new TenantDocument(
+                "tenant-1", TenantType.ACADEMIA, "Iron", "iron", "12345678000190", "Iron LTDA", "owner-1");
+        tenant.setMembers(new HashSet<>(Set.of("staff-1", "ghost-user")));
+
+        UserDocument owner = new UserDocument("owner-1", "Owner", "owner@test.com", "pw",
+                Map.of("tenant-1", Set.of(RoleInitializer.ROLE_ADMIN_ID)), true);
+        UserDocument staff = new UserDocument("staff-1", "Ana Staff", "ana@test.com", "pw",
+                Map.of(
+                        "tenant-1", Set.of(RoleInitializer.ROLE_EMPLOYEE_ID),
+                        "tenant-2", Set.of(RoleInitializer.ROLE_ADMIN_ID)), false);
+        RoleDocument admin = new RoleDocument(RoleInitializer.ROLE_ADMIN_ID, "admin", null, Set.of());
+        RoleDocument employee = new RoleDocument(RoleInitializer.ROLE_EMPLOYEE_ID, "employee", null, Set.of());
+
+        when(tenantRepository.findById("tenant-1")).thenReturn(Optional.of(tenant));
+        when(userRepository.findAllById(any())).thenReturn(List.of(staff, owner));
+        when(roleRepository.findAllById(any())).thenReturn(List.of(admin, employee));
+
+        List<TenantMemberResponse> members = tenantService.listMembers("tenant-1");
+
+        assertThat(members).extracting(TenantMemberResponse::id)
+                .containsExactly("owner-1", "staff-1");
+        assertThat(members.get(0).owner()).isTrue();
+        assertThat(members.get(0).roleIds()).containsExactly(RoleInitializer.ROLE_ADMIN_ID);
+        assertThat(members.get(0).roleNames()).containsEntry(RoleInitializer.ROLE_ADMIN_ID, "admin");
+        assertThat(members.get(1).owner()).isFalse();
+        assertThat(members.get(1).active()).isFalse();
+        assertThat(members.get(1).roleIds()).containsExactly(RoleInitializer.ROLE_EMPLOYEE_ID);
+        assertThat(members.get(1).roleNames()).containsEntry(RoleInitializer.ROLE_EMPLOYEE_ID, "employee");
     }
 
     @Test

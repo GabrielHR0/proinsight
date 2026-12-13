@@ -177,6 +177,22 @@ class TenantAcademiaUnificationE2EIT extends E2ETestBase {
         assertThat(myTenants.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(myTenants.getBody()).hasSize(1);
 
+        ResponseEntity<Map> membersResp = getMap(
+                "/api/v1/tenants/" + acad.tenantId() + "/members", acad.freshToken(), acad.tenantId());
+        assertThat(membersResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> members =
+                (List<Map<String, Object>>) membersResp.getBody().get("content");
+        assertThat(members).extracting(m -> m.get("id"))
+                .contains(owner.userId(), employee.userId());
+        assertThat(members).anyMatch(m -> Boolean.TRUE.equals(m.get("owner"))
+                && owner.userId().equals(m.get("id")));
+        assertThat(members).anyMatch(m -> employee.userId().equals(m.get("id"))
+                && ((List<?>) m.get("roleIds")).contains(RoleInitializer.ROLE_EMPLOYEE_ID));
+
+        ResponseEntity<Map> forbiddenMembersResp = getMap(
+                "/api/v1/tenants/" + acad.tenantId() + "/members", freshEmpToken, acad.tenantId());
+        assertThat(forbiddenMembersResp.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
         ResponseEntity<List> clientsResp = getList("/api/v1/clientes", freshEmpToken, acad.tenantId());
         assertThat(clientsResp.getStatusCode()).isEqualTo(HttpStatus.OK);
     }

@@ -2,6 +2,7 @@ package com.prosup.proinsight.service;
 
 import com.prosup.proinsight.api.dto.request.MinhaAcademiaRequest;
 import com.prosup.proinsight.api.dto.request.TenantRequest;
+import com.prosup.proinsight.api.dto.response.TenantMemberResponse;
 import com.prosup.proinsight.api.dto.response.TenantResponse;
 import com.prosup.proinsight.bootstrap.PlanInitializer;
 import com.prosup.proinsight.bootstrap.RoleInitializer;
@@ -51,9 +52,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
 
 @Service
 public class TenantService {
@@ -186,6 +190,75 @@ public class TenantService {
 
     public TenantResponse findById(String id) {
         return tenantMapper.toResponse(findDocumentById(id));
+    }
+
+    /**
+     * Lista os membros com dados de exibição. Os vínculos ficam em
+     * {@code TenantDocument.members} e as roles por tenant em
+     * {@code UserDocument.academiaRoles}; por isso as duas coleções são
+     * carregadas em lote para evitar N+1.
+     */
+    public List<TenantMemberResponse> listMembers(String tenantId) {
+        TenantDocument tenant = findDocumentById(tenantId);
+        Set<String> memberIds = new HashSet<>();
+        if (tenant.getMembers() != null) {
+            memberIds.addAll(tenant.getMembers());
+        }
+        if (tenant.getOwnerId() != null && !tenant.getOwnerId().isBlank()) {
+            memberIds.add(tenant.getOwnerId());
+        }
+        if (memberIds.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, UserDocument> usersById = userRepository.findAllById(memberIds).stream()
+                .filter(Objects::nonNull)
+                .filter(user -> user.getId() != null)
+                .collect(Collectors.toMap(UserDocument::getId, user -> user, (first, ignored) -> first));
+
+        Set<String> roleIds = usersById.values().stream()
+                .map(user -> rolesForTenant(user, tenantId))
+                .flatMap(Set::stream)
+                .collect(Collectors.toSet());
+
+        Map<String, String> roleNamesById = roleIds.isEmpty()
+                ? Map.of()
+                : roleRepository.findAllById(roleIds).stream()
+                        .filter(role -> role.getId() != null)
+                        .collect(Collectors.toMap(
+                                RoleDocument::getId,
+                                role -> role.getNome() != null && !role.getNome().isBlank()
+                                        ? role.getNome() : role.getId(),
+                                (first, ignored) -> first));
+
+        return usersById.values().stream()
+                .map(user -> {
+                    Set<String> userRoleIds = new TreeSet<>(rolesForTenant(user, tenantId));
+                    Map<String, String> userRoleNames = new LinkedHashMap<>();
+                    userRoleIds.forEach(roleId ->
+                            userRoleNames.put(roleId, roleNamesById.getOrDefault(roleId, roleId)));
+                    return new TenantMemberResponse(
+                            user.getId(),
+                            user.getUserName(),
+                            user.getEmail(),
+                            Objects.equals(tenant.getOwnerId(), user.getId()),
+                            user.isActive(),
+                            Set.copyOf(userRoleIds),
+                            Map.copyOf(userRoleNames));
+                })
+                .sorted(Comparator.comparing(TenantMemberResponse::owner).reversed()
+                        .thenComparing(
+                                member -> member.userName() == null ? "" : member.userName(),
+                                String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private static Set<String> rolesForTenant(UserDocument user, String tenantId) {
+        if (user.getAcademiaRoles() == null) {
+            return Set.of();
+        }
+        Set<String> roles = user.getAcademiaRoles().get(tenantId);
+        return roles != null ? roles : Set.of();
     }
 
     public List<TenantResponse> findByOwnerId(String ownerId) {

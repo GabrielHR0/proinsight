@@ -6,6 +6,7 @@ import com.prosup.proinsight.api.dto.request.PurchasePlanRequest;
 import com.prosup.proinsight.api.dto.request.TenantRequest;
 import com.prosup.proinsight.api.dto.response.PageResponse;
 import com.prosup.proinsight.api.dto.response.TenantInviteResponse;
+import com.prosup.proinsight.api.dto.response.TenantMemberResponse;
 import com.prosup.proinsight.api.dto.response.TenantResponse;
 import com.prosup.proinsight.api.pagination.PageQuery;
 import com.prosup.proinsight.api.pagination.PaginationSupport;
@@ -94,6 +95,17 @@ public class TenantController {
     public ResponseEntity<TenantResponse> purchasePlan(@PathVariable String id,
                                                        @Valid @RequestBody PurchasePlanRequest request) {
         return ResponseEntity.ok(tenantService.purchasePlan(id, request.planKey(), request.priceId(), request.couponCode()));
+    }
+
+    @GetMapping("/{id}/members")
+    @PreAuthorize("hasAuthority('ACADEMIAS_ATUALIZAR') and @auth.hasAcademiaAccess(#id)")
+    public ResponseEntity<PageResponse<TenantMemberResponse>> listMembers(
+            @PathVariable String id,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page) {
+        return ResponseEntity.ok(PaginationSupport.page(
+                tenantService.listMembers(id), PageQuery.of(size, cursor, page)));
     }
 
     @PostMapping("/{id}/members/{userId}")
