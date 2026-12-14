@@ -450,12 +450,12 @@ for (const tenantCfg of targetTenants) {
       metsCalculado: 14.98,
       classificacaoVo2: 'EXCELENTE',
       frequenciasCardiacas: [
-        { minuto: 2, bpm: 135 },
-        { minuto: 4, bpm: 148 },
-        { minuto: 6, bpm: 159 },
-        { minuto: 8, bpm: 165 },
-        { minuto: 10, bpm: 170 },
-        { minuto: 12, bpm: 174 }
+        { tempoDecorridoSegundos: 120, fcBpm: 135 },
+        { tempoDecorridoSegundos: 240, fcBpm: 148 },
+        { tempoDecorridoSegundos: 360, fcBpm: 159 },
+        { tempoDecorridoSegundos: 480, fcBpm: 165 },
+        { tempoDecorridoSegundos: 600, fcBpm: 170 },
+        { tempoDecorridoSegundos: 720, fcBpm: 174 }
       ],
       observacoes: 'Distância percorrida excelente (2.850m). Nível aeróbico de atleta amador de alto rendimento.',
       medidoEm: new Date('2026-11-20T10:30:00Z'),

@@ -1,0 +1,282 @@
+package com.prosup.proinsight.service.laudo;
+
+import com.prosup.proinsight.api.dto.response.LaudoPdfData;
+import org.springframework.stereotype.Component;
+
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Gera SVGs inline para o laudo server-side. O OpenHTMLToPDF não executa
+ * JavaScript, então os gráficos são construídos vetorialmente aqui e injetados
+ * no template já prontos para a impressão.
+ */
+@Component
+public class SvgChartRenderer {
+
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+    private static final int LARGURA_REGUA = 1000;
+    private static final int ALTURA_REGUA = 112;
+    private static final double REGUA_INSET = 24;
+    private static final double REGUA_LARGURA = LARGURA_REGUA - 2 * REGUA_INSET;
+    private static final int LARGURA_GRAFICO = 1000;
+    private static final int ALTURA_GRAFICO = 310;
+
+    public record Ponto(int tempoSegundos, int bpm) {
+    }
+
+    public String regua(LaudoPdfData.Referencia referencia) {
+        if (referencia == null || referencia.faixas() == null || referencia.faixas().isEmpty()) {
+            return null;
+        }
+        double min = referencia.min() != null ? referencia.min() : 0.0;
+        double max = referencia.max() != null ? referencia.max() : min + 1.0;
+        if (!Double.isFinite(min) || !Double.isFinite(max) || max <= min) {
+            max = min + 1.0;
+        }
+
+        StringBuilder svg = new StringBuilder(2048);
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"690\" height=\"78\" viewBox=\"0 0 ")
+            .append(LARGURA_REGUA).append(' ').append(ALTURA_REGUA)
+            .append("\" font-family=\"Helvetica, Arial, sans-serif\">");
+
+        double larguraBarra = REGUA_LARGURA;
+        double alturaBarra = 30;
+        double yBarra = 32;
+        for (LaudoPdfData.Faixa faixa : referencia.faixas()) {
+            Double faixaMin = faixa.min();
+            Double faixaMax = faixa.max();
+            if (faixaMin == null || faixaMax == null || faixaMax <= faixaMin) {
+                continue;
+            }
+            double x1 = escala(faixaMin, min, max, larguraBarra);
+            double x2 = escala(faixaMax, min, max, larguraBarra);
+            double largura = Math.max(0, x2 - x1);
+            if (largura <= 0) {
+                continue;
+            }
+            String cor = faixa.cor() != null ? faixa.cor() : ClassificacaoPalette.NEUTRO;
+            svg.append("<rect x=\"").append(n(x1)).append("\" y=\"").append(n(yBarra))
+                .append("\" width=\"").append(n(largura)).append("\" height=\"").append(n(alturaBarra))
+                .append("\" fill=\"").append(cor).append("\" stroke=\"#ffffff\" stroke-width=\"1.5\"/>");
+            if (largura >= 34) {
+                double fonte = largura < 64 ? 13 : 15;
+                svg.append("<text x=\"").append(n(x1 + largura / 2)).append("\" y=\"").append(n(yBarra + 20))
+                    .append("\" text-anchor=\"middle\" font-size=\"").append(n(fonte))
+                    .append("\" font-weight=\"bold\" fill=\"").append(ClassificacaoPalette.texto(cor)).append("\">")
+                    .append(esc(faixa.rotulo())).append("</text>");
+            }
+            if (faixa.atual()) {
+                svg.append("<rect x=\"").append(n(x1 + 1)).append("\" y=\"").append(n(yBarra + 1))
+                    .append("\" width=\"").append(n(Math.max(0, largura - 2))).append("\" height=\"")
+                    .append(n(alturaBarra - 2))
+                    .append("\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/>");
+            }
+        }
+
+        svg.append("<rect x=\"").append(n(REGUA_INSET)).append("\" y=\"").append(n(yBarra))
+            .append("\" width=\"").append(n(larguraBarra)).append("\" height=\"").append(n(alturaBarra))
+            .append("\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"0.8\"/>");
+
+        Set<Double> limites = new LinkedHashSet<>();
+        limites.add(min);
+        for (LaudoPdfData.Faixa faixa : referencia.faixas()) {
+            if (faixa.max() != null) {
+                limites.add(faixa.max());
+            }
+        }
+        for (Double limite : limites) {
+            if (limite < min || limite > max) {
+                continue;
+            }
+            double x = escala(limite, min, max, larguraBarra);
+            svg.append("<line x1=\"").append(n(x)).append("\" y1=\"").append(n(yBarra + alturaBarra))
+                .append("\" x2=\"").append(n(x)).append("\" y2=\"").append(n(yBarra + alturaBarra + 4))
+                .append("\" stroke=\"#64748b\" stroke-width=\"1\"/>");
+            svg.append("<text x=\"").append(n(x)).append("\" y=\"").append(n(yBarra + alturaBarra + 18))
+                .append("\" text-anchor=\"middle\" font-size=\"13\" fill=\"#64748b\">")
+                .append(esc(formatarNumero(limite))).append("</text>");
+        }
+
+        if (referencia.marcador() != null && Double.isFinite(referencia.marcador())) {
+            double marcador = Math.max(min, Math.min(max, referencia.marcador()));
+            double x = escala(marcador, min, max, larguraBarra);
+            svg.append("<line x1=\"").append(n(x)).append("\" y1=\"22\" x2=\"").append(n(x))
+                .append("\" y2=\"").append(n(yBarra + alturaBarra))
+                .append("\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>");
+            svg.append("<polygon points=\"").append(n(x)).append(",34 ").append(n(x - 6)).append(",24 ")
+                .append(n(x + 6)).append(",24\" fill=\"#0f172a\"/>");
+            svg.append("<text x=\"").append(n(x)).append("\" y=\"17\" text-anchor=\"middle\" ")
+                .append("font-size=\"17\" font-weight=\"bold\" fill=\"#0f172a\">")
+                .append(esc(formatarNumero(marcador))).append(' ')
+                .append(esc(referencia.unidade())).append("</text>");
+        }
+
+        svg.append("</svg>");
+        return svg.toString();
+    }
+
+    public String linhaFc(List<Ponto> pontosBrutos) {
+        if (pontosBrutos == null) {
+            return null;
+        }
+        List<Ponto> pontos = pontosBrutos.stream()
+            .filter(ponto -> ponto != null && ponto.bpm() > 0 && ponto.tempoSegundos() >= 0)
+            .sorted(Comparator.comparingInt(Ponto::tempoSegundos))
+            .toList();
+        if (pontos.size() < 2) {
+            return null;
+        }
+
+        int maxTempo = Math.max(60, pontos.get(pontos.size() - 1).tempoSegundos());
+        int minBpm = pontos.stream().mapToInt(Ponto::bpm).min().orElse(60);
+        int maxBpm = pontos.stream().mapToInt(Ponto::bpm).max().orElse(180);
+        int yMin = Math.max(0, minBpm - 10);
+        int yMax = maxBpm + 10;
+        if (yMax - yMin < 20) {
+            yMax = yMin + 20;
+        }
+
+        double margemEsquerda = 86;
+        double margemDireita = 24;
+        double margemTopo = 34;
+        double margemBase = 54;
+        double larguraPlot = LARGURA_GRAFICO - margemEsquerda - margemDireita;
+        double alturaPlot = ALTURA_GRAFICO - margemTopo - margemBase;
+
+        StringBuilder svg = new StringBuilder(4096);
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"690\" height=\"214\" viewBox=\"0 0 ")
+            .append(LARGURA_GRAFICO).append(' ').append(ALTURA_GRAFICO)
+            .append("\" font-family=\"Helvetica, Arial, sans-serif\">");
+
+        int passoY = passoBpm(yMax - yMin);
+        int inicioY = (int) (Math.ceil(yMin / (double) passoY) * passoY);
+        for (int valor = inicioY; valor <= yMax; valor += passoY) {
+            double y = mapearY(valor, yMin, yMax, margemTopo, alturaPlot);
+            svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(y))
+                .append("\" x2=\"").append(n(LARGURA_GRAFICO - margemDireita)).append("\" y2=\"").append(n(y))
+                .append("\" stroke=\"#e2e8f0\" stroke-width=\"1\" stroke-dasharray=\"4 6\"/>");
+            svg.append("<text x=\"").append(n(margemEsquerda - 12)).append("\" y=\"").append(n(y + 5))
+                .append("\" text-anchor=\"end\" font-size=\"15\" fill=\"#64748b\">")
+                .append(valor).append("</text>");
+        }
+
+        int passoX = passoTempo(maxTempo);
+        for (int tempo = 0; tempo <= maxTempo; tempo += passoX) {
+            double x = mapearX(tempo, maxTempo, margemEsquerda, larguraPlot);
+            svg.append("<text x=\"").append(n(x)).append("\" y=\"").append(n(ALTURA_GRAFICO - 22))
+                .append("\" text-anchor=\"middle\" font-size=\"15\" fill=\"#64748b\">")
+                .append(esc(formatarTempo(tempo))).append("</text>");
+        }
+
+        svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(margemTopo + alturaPlot))
+            .append("\" x2=\"").append(n(LARGURA_GRAFICO - margemDireita)).append("\" y2=\"")
+            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
+        svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(margemTopo))
+            .append("\" x2=\"").append(n(margemEsquerda)).append("\" y2=\"")
+            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
+
+        StringBuilder pontosLinha = new StringBuilder();
+        double baseY = margemTopo + alturaPlot;
+        double primeiroX = mapearX(pontos.get(0).tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
+        StringBuilder area = new StringBuilder("M ").append(n(primeiroX)).append(' ').append(n(baseY));
+        for (Ponto ponto : pontos) {
+            double x = mapearX(ponto.tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
+            double y = mapearY(ponto.bpm(), yMin, yMax, margemTopo, alturaPlot);
+            area.append(" L ").append(n(x)).append(' ').append(n(y));
+            pontosLinha.append(n(x)).append(',').append(n(y)).append(' ');
+        }
+        double ultimoX = mapearX(pontos.get(pontos.size() - 1).tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
+        area.append(" L ").append(n(ultimoX)).append(' ').append(n(baseY)).append(" Z");
+
+        svg.append("<path d=\"").append(area).append("\" fill=\"#059669\" fill-opacity=\"0.10\"/>");
+        svg.append("<polyline points=\"").append(pontosLinha.toString().trim())
+            .append("\" fill=\"none\" stroke=\"#059669\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>");
+
+        for (Ponto ponto : pontos) {
+            double x = mapearX(ponto.tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
+            double y = mapearY(ponto.bpm(), yMin, yMax, margemTopo, alturaPlot);
+            svg.append("<circle cx=\"").append(n(x)).append("\" cy=\"").append(n(y))
+                .append("\" r=\"4\" fill=\"#059669\" stroke=\"#ffffff\" stroke-width=\"1.2\"/>");
+        }
+
+        Ponto ultimo = pontos.get(pontos.size() - 1);
+        double ultimoY = mapearY(ultimo.bpm(), yMin, yMax, margemTopo, alturaPlot);
+        boolean ancorarFim = ultimoX > LARGURA_GRAFICO - 110;
+        double textoX = ancorarFim ? ultimoX - 8 : ultimoX + 8;
+        svg.append("<text x=\"").append(n(textoX)).append("\" y=\"").append(n(ultimoY - 12))
+            .append("\" text-anchor=\"").append(ancorarFim ? "end" : "start")
+            .append("\" font-size=\"16\" font-weight=\"bold\" fill=\"#0f172a\">")
+            .append(ultimo.bpm()).append(" bpm</text>");
+
+        svg.append("</svg>");
+        return svg.toString();
+    }
+
+    private static double escala(double valor, double min, double max, double largura) {
+        return REGUA_INSET + (valor - min) / (max - min) * largura;
+    }
+
+    private static double mapearX(int tempo, int maxTempo, double margemEsquerda, double larguraPlot) {
+        return margemEsquerda + (tempo / (double) maxTempo) * larguraPlot;
+    }
+
+    private static double mapearY(int valor, int min, int max, double margemTopo, double alturaPlot) {
+        return margemTopo + (max - valor) / (double) (max - min) * alturaPlot;
+    }
+
+    private static int passoBpm(int intervalo) {
+        int[] candidatos = {10, 20, 25, 30, 40, 50, 100};
+        for (int candidato : candidatos) {
+            if (intervalo / candidato <= 6) {
+                return candidato;
+            }
+        }
+        return 100;
+    }
+
+    private static int passoTempo(int maxTempo) {
+        int[] candidatos = {60, 120, 180, 240, 300, 360, 600, 900, 1200, 1800};
+        for (int candidato : candidatos) {
+            if (maxTempo / candidato <= 5) {
+                return candidato;
+            }
+        }
+        return 1800;
+    }
+
+    private static String formatarTempo(int segundos) {
+        int minutos = segundos / 60;
+        int resto = segundos % 60;
+        return String.format(Locale.ROOT, "%02d:%02d", minutos, resto);
+    }
+
+    private static String formatarNumero(Double valor) {
+        if (valor == null) {
+            return "";
+        }
+        if (Math.abs(valor - Math.rint(valor)) < 0.001) {
+            return String.format(PT_BR, "%,.0f", valor);
+        }
+        return String.format(PT_BR, "%,.1f", valor);
+    }
+
+    private static String n(double valor) {
+        return String.format(Locale.US, "%.2f", valor);
+    }
+
+    private static String esc(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return texto
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;");
+    }
+}

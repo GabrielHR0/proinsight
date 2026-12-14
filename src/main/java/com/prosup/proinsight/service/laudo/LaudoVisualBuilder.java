@@ -1,0 +1,294 @@
+package com.prosup.proinsight.service.laudo;
+
+import com.prosup.proinsight.api.dto.response.LaudoPdfData;
+import com.prosup.proinsight.api.dto.response.NivelReferenciaResponse;
+import com.prosup.proinsight.api.dto.response.ReferenciaClassificacaoResponse;
+import com.prosup.proinsight.domain.enums.Protocolo;
+import com.prosup.proinsight.domain.enums.Sexo;
+import com.prosup.proinsight.domain.model.ClassificacaoLegivel;
+import com.prosup.proinsight.domain.model.TabelaClassificacao;
+import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.mapper.TabelaClassificacaoMapper;
+import com.prosup.proinsight.infrastructure.persistence.repository.TabelaClassificacaoRepository;
+import com.prosup.proinsight.service.ReferenciaClassificacaoService;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.Period;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+
+/**
+ * Monta a camada visual do laudo: template por protocolo, classificação
+ * humanizada, referência normativa do cliente e SVGs de régua/FC.
+ */
+@Component
+public class LaudoVisualBuilder {
+
+    private final TabelaClassificacaoRepository tabelaRepository;
+    private final TabelaClassificacaoMapper tabelaMapper;
+    private final ReferenciaClassificacaoService referenciaService;
+    private final SvgChartRenderer charts;
+
+    public LaudoVisualBuilder(TabelaClassificacaoRepository tabelaRepository,
+                              TabelaClassificacaoMapper tabelaMapper,
+                              ReferenciaClassificacaoService referenciaService,
+                              SvgChartRenderer charts) {
+        this.tabelaRepository = tabelaRepository;
+        this.tabelaMapper = tabelaMapper;
+        this.referenciaService = referenciaService;
+        this.charts = charts;
+    }
+
+    public LaudoPdfData.Visual construir(AvaliacaoFisicaDocument avaliacao,
+                                         ClienteDocument cliente,
+                                         ProtocoloAvaliacaoDocument protocolo,
+                                         MedicaoDocument medicao) {
+        if (medicao == null) {
+            return null;
+        }
+        Protocolo tipo = tipo(protocolo, medicao);
+        String template = tipo == Protocolo.COOPER ? "laudo-cooper" : "laudo";
+        String classificacao = LaudoService.classificacaoPrincipal(medicao);
+        String legivel = ClassificacaoLegivel.humanizar(classificacao);
+        String cor = ClassificacaoPalette.cor(classificacao != null ? classificacao : legivel);
+        Integer idade = idade(cliente, avaliacao);
+        String sexo = sexo(cliente);
+
+        LaudoPdfData.Referencia referencia = referencia(tipo, protocolo, cliente, medicao, idade);
+        String reguaSvg = referencia != null ? charts.regua(referencia) : null;
+        String graficoFcSvg = medicao instanceof MedicaoVo2MaxDocument vo2
+            ? charts.linhaFc(pontosFc(vo2))
+            : null;
+
+        return new LaudoPdfData.Visual(
+            template,
+            sexo,
+            idade != null ? idade + " anos" : null,
+            legivel,
+            cor,
+            referencia,
+            reguaSvg,
+            graficoFcSvg
+        );
+    }
+
+    private LaudoPdfData.Referencia referencia(Protocolo tipo,
+                                               ProtocoloAvaliacaoDocument protocolo,
+                                               ClienteDocument cliente,
+                                               MedicaoDocument medicao,
+                                               Integer idade) {
+        if (protocolo == null
+            || protocolo.getTabelaClassificacaoId() == null
+            || protocolo.getTabelaClassificacaoId().isBlank()) {
+            return null;
+        }
+        TabelaClassificacaoDocument documento = tabelaRepository
+            .findById(protocolo.getTabelaClassificacaoId())
+            .orElse(null);
+        if (documento == null) {
+            return null;
+        }
+        TabelaClassificacao tabela = tabelaMapper.toDomain(documento);
+        if (tabela == null || tabela.getRaiz() == null) {
+            return null;
+        }
+        Sexo sexo = cliente != null ? cliente.getSexo() : null;
+        ReferenciaClassificacaoResponse resolvida = referenciaService.extrair(tabela.getRaiz(), sexo, idade);
+        if (resolvida == null || resolvida.niveis() == null || resolvida.niveis().isEmpty()) {
+            return null;
+        }
+        List<NivelReferenciaResponse> niveis = resolvida.niveis().stream()
+            .filter(nivel -> nivel != null && (nivel.min() != null || nivel.max() != null))
+            .toList();
+        if (niveis.isEmpty()) {
+            return null;
+        }
+
+        double min = niveis.stream()
+            .map(NivelReferenciaResponse::min)
+            .filter(Objects::nonNull)
+            .mapToDouble(Double::doubleValue)
+            .min()
+            .orElse(0.0);
+        double maiorMin = niveis.stream()
+            .map(NivelReferenciaResponse::min)
+            .filter(Objects::nonNull)
+            .mapToDouble(Double::doubleValue)
+            .max()
+            .orElse(min);
+        double max = niveis.stream()
+            .map(NivelReferenciaResponse::max)
+            .filter(Objects::nonNull)
+            .mapToDouble(Double::doubleValue)
+            .max()
+            .orElse(Double.NaN);
+        if (!Double.isFinite(max) || max <= maiorMin) {
+            max = Math.max(maiorMin * 1.2, maiorMin + 1.0);
+        }
+
+        Double marcador = marcador(tipo, medicao);
+        if (marcador != null && Double.isFinite(marcador)) {
+            if (marcador > max || Math.abs(marcador - max) < 1e-9) {
+                max = marcador * 1.05;
+            }
+        }
+
+        List<LaudoPdfData.Faixa> faixas = new ArrayList<>();
+        for (int i = 0; i < niveis.size(); i++) {
+            NivelReferenciaResponse nivel = niveis.get(i);
+            double inicio = nivel.min() != null ? nivel.min() : min;
+            double fim = nivel.max() != null ? nivel.max() : max;
+            if (fim <= inicio) {
+                continue;
+            }
+            String rotulo = nivel.classificacaoLegivel() != null
+                ? nivel.classificacaoLegivel()
+                : ClassificacaoLegivel.humanizar(nivel.classificacao());
+            String cor = ClassificacaoPalette.cor(
+                nivel.classificacao() != null ? nivel.classificacao() : rotulo);
+            boolean atual = marcador != null
+                && marcador >= inicio
+                && (marcador < fim || i == niveis.size() - 1);
+            faixas.add(new LaudoPdfData.Faixa(rotulo, inicio, fim, cor, atual));
+        }
+        if (faixas.isEmpty()) {
+            return null;
+        }
+        return new LaudoPdfData.Referencia(
+            titulo(tipo),
+            unidade(tipo, protocolo),
+            contexto(resolvida, cliente, idade),
+            marcador,
+            min,
+            max,
+            List.copyOf(faixas)
+        );
+    }
+
+    private static Protocolo tipo(ProtocoloAvaliacaoDocument protocolo, MedicaoDocument medicao) {
+        if (medicao instanceof MedicaoVo2MaxDocument vo2 && vo2.getProtocolo() != null) {
+            return vo2.getProtocolo();
+        }
+        return protocolo != null ? protocolo.getProtocolo() : null;
+    }
+
+    private static Double marcador(Protocolo tipo, MedicaoDocument medicao) {
+        if (tipo == Protocolo.COOPER && medicao instanceof MedicaoVo2MaxDocument vo2
+            && vo2.getDistanciaMetros() != null) {
+            return vo2.getDistanciaMetros().doubleValue();
+        }
+        return LaudoService.valorPrincipal(medicao);
+    }
+
+    private static String titulo(Protocolo tipo) {
+        if (tipo == null) {
+            return "Régua normativa";
+        }
+        return switch (tipo) {
+            case COOPER -> "Régua normativa — distância percorrida (Cooper 12 min)";
+            case ESTEIRA_INCREMENTAL -> "Régua normativa — VO₂ máx. (ACSM/AHA)";
+            case IMC -> "Régua normativa — IMC (OMS)";
+            case BIOIMPEDANCIA -> "Régua normativa — percentual de gordura";
+            case AVALIACAO_FUNCIONAL_IDOSO -> "Régua normativa — percentil";
+        };
+    }
+
+    private static String unidade(Protocolo tipo, ProtocoloAvaliacaoDocument protocolo) {
+        if (tipo == Protocolo.COOPER) {
+            return "m";
+        }
+        if (tipo != null) {
+            return switch (tipo) {
+                case ESTEIRA_INCREMENTAL -> "mL/kg/min";
+                case IMC -> "kg/m²";
+                case BIOIMPEDANCIA -> "%";
+                case AVALIACAO_FUNCIONAL_IDOSO -> "percentil";
+                case COOPER -> "m";
+            };
+        }
+        return protocolo != null && protocolo.getUnidadeMedida() != null
+            ? protocolo.getUnidadeMedida()
+            : "";
+    }
+
+    private static String contexto(ReferenciaClassificacaoResponse referencia,
+                                   ClienteDocument cliente,
+                                   Integer idade) {
+        List<String> partes = new ArrayList<>();
+        Sexo sexo = referencia.sexo() != null
+            ? sexoDoCodigo(referencia.sexo())
+            : (cliente != null ? cliente.getSexo() : null);
+        if (sexo != null) {
+            partes.add(rotuloSexo(sexo));
+        }
+        if (idade != null) {
+            partes.add(idade + " anos");
+        }
+        Integer idadeMin = referencia.idadeMin();
+        Integer idadeMax = referencia.idadeMax();
+        if (idadeMin != null && idadeMax != null) {
+            partes.add("faixa " + idadeMin + " a " + idadeMax + " anos");
+        } else if (idadeMin != null) {
+            partes.add("a partir de " + idadeMin + " anos");
+        } else if (idadeMax != null) {
+            partes.add("até " + idadeMax + " anos");
+        }
+        return String.join(" · ", partes);
+    }
+
+    private static Sexo sexoDoCodigo(String codigo) {
+        try {
+            return Sexo.valueOf(codigo);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static String sexo(ClienteDocument cliente) {
+        return cliente != null && cliente.getSexo() != null ? rotuloSexo(cliente.getSexo()) : null;
+    }
+
+    private static String rotuloSexo(Sexo sexo) {
+        return sexo == Sexo.MASCULINO ? "Masculino" : "Feminino";
+    }
+
+    private static Integer idade(ClienteDocument cliente, AvaliacaoFisicaDocument avaliacao) {
+        LocalDate nascimento = cliente != null ? cliente.getDataNascimento() : null;
+        if (nascimento == null) {
+            return null;
+        }
+        LocalDate referencia = avaliacao != null && avaliacao.getCreatedAt() != null
+            ? LocalDate.ofInstant(avaliacao.getCreatedAt(), ZoneId.systemDefault())
+            : LocalDate.now();
+        int anos = Period.between(nascimento, referencia).getYears();
+        return Math.max(anos, 0);
+    }
+
+    private static List<SvgChartRenderer.Ponto> pontosFc(MedicaoVo2MaxDocument vo2) {
+        Map<Integer, Integer> porTempo = new TreeMap<>();
+        if (vo2.getFrequenciasCardiacas() != null) {
+            for (MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument fc : vo2.getFrequenciasCardiacas()) {
+                if (fc != null && fc.getFcBpm() > 0) {
+                    porTempo.put(fc.getTempoDecorridoSegundos(), fc.getFcBpm());
+                }
+            }
+        }
+        if (vo2.getFrequenciaCardiacaBpm() != null && vo2.getFrequenciaCardiacaBpm() > 0) {
+            int tempo = vo2.getTempoSegundos() != null ? vo2.getTempoSegundos() : 600;
+            porTempo.putIfAbsent(tempo, vo2.getFrequenciaCardiacaBpm());
+        }
+        return porTempo.entrySet().stream()
+            .map(entrada -> new SvgChartRenderer.Ponto(entrada.getKey(), entrada.getValue()))
+            .toList();
+    }
+}

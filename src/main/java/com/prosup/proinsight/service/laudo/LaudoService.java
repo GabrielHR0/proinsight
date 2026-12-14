@@ -59,6 +59,7 @@ public class LaudoService {
     private final TemplateEngine templateEngine;
     private final QrCodeService qrCodeService;
     private final LaudoPdfRenderer pdfRenderer;
+    private final LaudoVisualBuilder visualBuilder;
     private final ObjectMapper objectMapper;
     private final String verificationBaseUrl;
     private final String signatureSecret;
@@ -71,6 +72,7 @@ public class LaudoService {
                         TemplateEngine templateEngine,
                         QrCodeService qrCodeService,
                         LaudoPdfRenderer pdfRenderer,
+                        LaudoVisualBuilder visualBuilder,
                         ObjectMapper objectMapper,
                         @Value("${app.laudo.verification-base-url:http://localhost:5173/v}") String verificationBaseUrl,
                         @Value("${app.laudo.signature-secret:}") String signatureSecret) {
@@ -82,6 +84,7 @@ public class LaudoService {
         this.templateEngine = templateEngine;
         this.qrCodeService = qrCodeService;
         this.pdfRenderer = pdfRenderer;
+        this.visualBuilder = visualBuilder;
         this.objectMapper = objectMapper;
         this.verificationBaseUrl = verificationBaseUrl;
         this.signatureSecret = signatureSecret;
@@ -100,7 +103,10 @@ public class LaudoService {
 
         Context context = new Context(PT_BR);
         context.setVariable("laudo", dados);
-        String html = templateEngine.process("laudo", context);
+        String template = dados.visual() != null && dados.visual().template() != null
+            ? dados.visual().template()
+            : "laudo";
+        String html = templateEngine.process(template, context);
         return pdfRenderer.render(html);
     }
 
@@ -219,6 +225,7 @@ public class LaudoService {
                                      String codigo) {
         MedicaoDocument medicao = primeiraMedicao(avaliacao);
         String url = normalizarBaseUrl(verificationBaseUrl) + "/" + codigo;
+        LaudoPdfData.Visual visual = visualBuilder.construir(avaliacao, cliente, protocolo, medicao);
         return new LaudoPdfData(
             codigo,
             cliente != null ? cliente.getFullName() : "-",
@@ -236,7 +243,8 @@ public class LaudoService {
             avaliacao.getLaudoSignature(),
             formatarDataHora(avaliacao.getLaudoEmitidoEm()),
             qrCodeService.gerarDataUri(url),
-            url
+            url,
+            visual
         );
     }
 
@@ -249,35 +257,35 @@ public class LaudoService {
     private static List<LaudoPdfData.Medida> montarMedidas(MedicaoDocument medicao) {
         List<LaudoPdfData.Medida> medidas = new ArrayList<>();
         if (medicao instanceof MedicaoVo2MaxDocument vo2) {
-            adicionar(medidas, "VO2 maximo", formatarValor(vo2.getVo2MaxCalculado(), " mL/kg/min"));
+            adicionar(medidas, "VO2 máximo", formatarValor(vo2.getVo2MaxCalculado(), " mL/kg/min"));
             adicionar(medidas, "METs", formatarValor(vo2.getMetsCalculado(), ""));
-            adicionar(medidas, "Distancia", formatarValor(vo2.getDistanciaMetros(), " m"));
+            adicionar(medidas, "Distância", formatarValor(vo2.getDistanciaMetros(), " m"));
             adicionar(medidas, "Tempo", formatarValor(vo2.getTempoSegundos(), " s"));
             adicionar(medidas, "Velocidade final", formatarValor(vo2.getVelocidadeKmh(), " km/h"));
-            adicionar(medidas, "Inclinacao final", formatarValor(vo2.getInclinacaoPercent(), " %"));
-            adicionar(medidas, "Frequencia cardiaca final", formatarValor(vo2.getFrequenciaCardiacaBpm(), " bpm"));
+            adicionar(medidas, "Inclinação final", formatarValor(vo2.getInclinacaoPercent(), " %"));
+            adicionar(medidas, "Frequência cardíaca final", formatarValor(vo2.getFrequenciaCardiacaBpm(), " bpm"));
             adicionar(medidas, "Peso", formatarValor(vo2.getPesoKg(), " kg"));
         } else if (medicao instanceof MedicaoImcDocument imc) {
             adicionar(medidas, "Peso", formatarValor(imc.getPesoKg(), " kg"));
             adicionar(medidas, "Altura", formatarValor(imc.getAlturaCm(), " cm"));
             adicionar(medidas, "IMC", formatarValor(imc.getImcCalculado(), " kg/m2"));
-            adicionar(medidas, "Classificacao", imc.getClassificacaoImc());
+            adicionar(medidas, "Classificação", imc.getClassificacaoImc());
         } else if (medicao instanceof MedicaoBioimpedanciaDocument bio) {
             adicionar(medidas, "Peso", formatarValor(bio.getPesoKg(), " kg"));
             adicionar(medidas, "Altura", formatarValor(bio.getAlturaCm(), " cm"));
             adicionar(medidas, "Percentual de gordura", formatarValor(bio.getPercentualGordura(), " %"));
             adicionar(medidas, "Massa magra", formatarValor(bio.getMassaMagraKg(), " kg"));
             adicionar(medidas, "Massa gorda", formatarValor(bio.getMassaGordaKg(), " kg"));
-            adicionar(medidas, "Agua corporal", formatarValor(bio.getAguaCorporalPercentual(), " %"));
+            adicionar(medidas, "Água corporal", formatarValor(bio.getAguaCorporalPercentual(), " %"));
             adicionar(medidas, "Gordura visceral", formatarValor(bio.getGorduraVisceral(), ""));
             adicionar(medidas, "TMB", formatarValor(bio.getTmbKcal(), " kcal"));
-            adicionar(medidas, "Idade metabolica", formatarValor(bio.getIdadeMetabolica(), " anos"));
+            adicionar(medidas, "Idade metabólica", formatarValor(bio.getIdadeMetabolica(), " anos"));
         } else if (medicao instanceof MedicaoFuncionalDocument funcional) {
             adicionar(medidas, "Sentar e levantar 30s", formatarValor(funcional.getSentarLevantar30s(), " rep"));
-            adicionar(medidas, "Flexao de cotovelo 30s", formatarValor(funcional.getFlexaoCotovelo30s(), " rep"));
-            adicionar(medidas, "Marcha estacionaria 2min", formatarValor(funcional.getMarchaEstacionaria2Min(), " passos"));
-            adicionar(medidas, "Sentar e alcancar os pes", formatarValor(funcional.getSentarAlcancarPes(), " cm"));
-            adicionar(medidas, "Alcancar as costas", formatarValor(funcional.getAlcancarCostas(), " cm"));
+            adicionar(medidas, "Flexão de cotovelo 30s", formatarValor(funcional.getFlexaoCotovelo30s(), " rep"));
+            adicionar(medidas, "Marcha estacionária 2min", formatarValor(funcional.getMarchaEstacionaria2Min(), " passos"));
+            adicionar(medidas, "Sentar e alcançar os pés", formatarValor(funcional.getSentarAlcancarPes(), " cm"));
+            adicionar(medidas, "Alcançar as costas", formatarValor(funcional.getAlcancarCostas(), " cm"));
             adicionar(medidas, "Levantar e caminhar 2,5m", formatarValor(funcional.getLevantarCaminhar25m(), " s"));
             if (funcional.getPercentis() != null) {
                 funcional.getPercentis().forEach((teste, percentil) ->
@@ -293,7 +301,7 @@ public class LaudoService {
         }
     }
 
-    private static Double valorPrincipal(MedicaoDocument medicao) {
+    static Double valorPrincipal(MedicaoDocument medicao) {
         if (medicao instanceof MedicaoVo2MaxDocument vo2) {
             return vo2.getVo2MaxCalculado();
         }
@@ -309,7 +317,7 @@ public class LaudoService {
         return null;
     }
 
-    private static String unidadePrincipal(MedicaoDocument medicao) {
+    static String unidadePrincipal(MedicaoDocument medicao) {
         if (medicao instanceof MedicaoVo2MaxDocument) {
             return "mL/kg/min";
         }
@@ -320,12 +328,12 @@ public class LaudoService {
             return "%";
         }
         if (medicao instanceof MedicaoFuncionalDocument) {
-            return "percentil medio";
+            return "percentil médio";
         }
         return null;
     }
 
-    private static String classificacaoPrincipal(MedicaoDocument medicao) {
+    static String classificacaoPrincipal(MedicaoDocument medicao) {
         if (medicao instanceof MedicaoVo2MaxDocument vo2) {
             return vo2.getClassificacaoVo2();
         }
@@ -338,7 +346,7 @@ public class LaudoService {
         return null;
     }
 
-    private static Double mediaPercentis(MedicaoFuncionalDocument funcional) {
+    static Double mediaPercentis(MedicaoFuncionalDocument funcional) {
         if (funcional.getPercentis() == null || funcional.getPercentis().isEmpty()) {
             return null;
         }

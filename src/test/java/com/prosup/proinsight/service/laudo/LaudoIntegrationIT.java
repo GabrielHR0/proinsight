@@ -4,6 +4,7 @@ import com.prosup.proinsight.AbstractIntegrationTest;
 import com.prosup.proinsight.api.dto.response.LaudoVerificacaoResponse;
 import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.domain.enums.Protocolo;
+import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
@@ -79,6 +80,7 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         cliente.setFullName("Maria Integracao");
         cliente.setEmail("maria-" + suffix + "@proinsight.test");
         cliente.setDataNascimento(LocalDate.of(1990, 5, 20));
+        cliente.setSexo(Sexo.MASCULINO);
         cliente.setAcademiaId(academiaId);
         cliente.setAvaliadorId(avaliador.getId());
         cliente = clienteRepository.save(cliente);
@@ -89,6 +91,7 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         protocolo.setCategoria("cardiorrespiratorio");
         protocolo.setProtocolo(Protocolo.COOPER);
         protocolo.setStrategyKey("vo2max");
+        protocolo.setTabelaClassificacaoId("classificacao_cooper_12min");
         protocolo = protocoloRepository.save(protocolo);
         protocoloId = protocolo.getId();
 

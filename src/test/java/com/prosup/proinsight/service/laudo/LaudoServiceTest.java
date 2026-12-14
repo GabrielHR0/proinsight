@@ -56,6 +56,8 @@ class LaudoServiceTest {
     private QrCodeService qrCodeService;
     @Mock
     private LaudoPdfRenderer pdfRenderer;
+    @Mock
+    private LaudoVisualBuilder visualBuilder;
 
     private LaudoService laudoService;
 
@@ -71,6 +73,7 @@ class LaudoServiceTest {
             templateEngine,
             qrCodeService,
             pdfRenderer,
+            visualBuilder,
             objectMapper,
             "https://app.proinsight.test/v",
             "test-secret"
@@ -90,6 +93,7 @@ class LaudoServiceTest {
         when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador));
         when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo));
         when(qrCodeService.gerarDataUri(anyString())).thenReturn("data:image/png;base64,abc");
+        when(visualBuilder.construir(any(), any(), any(), any())).thenReturn(visual());
         when(templateEngine.process(eq("laudo"), any(Context.class))).thenReturn("<html>laudo</html>");
         when(pdfRenderer.render("<html>laudo</html>")).thenReturn(new byte[]{1, 2, 3});
         when(avaliacaoRepository.save(any(AvaliacaoFisicaDocument.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -113,6 +117,7 @@ class LaudoServiceTest {
         when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
         when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo()));
         when(qrCodeService.gerarDataUri(anyString())).thenReturn("data:image/png;base64,abc");
+        when(visualBuilder.construir(any(), any(), any(), any())).thenReturn(visual());
         when(pdfRenderer.render(anyString())).thenReturn(new byte[]{1});
         when(avaliacaoRepository.save(any(AvaliacaoFisicaDocument.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -137,6 +142,7 @@ class LaudoServiceTest {
         when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
         when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo()));
         when(qrCodeService.gerarDataUri(anyString())).thenReturn("data:image/png;base64,abc");
+        when(visualBuilder.construir(any(), any(), any(), any())).thenReturn(visual());
         when(templateEngine.process(eq("laudo"), any(Context.class))).thenReturn("<html>laudo</html>");
         when(pdfRenderer.render(anyString())).thenReturn(new byte[]{1});
         when(avaliacaoRepository.save(any(AvaliacaoFisicaDocument.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -207,5 +213,18 @@ class LaudoServiceTest {
         protocolo.setId("protocolo_bioimpedancia");
         protocolo.setNome("Bioimpedancia");
         return protocolo;
+    }
+
+    private static LaudoPdfData.Visual visual() {
+        return new LaudoPdfData.Visual(
+            "laudo",
+            null,
+            null,
+            "Elevado",
+            ClassificacaoPalette.RISCO,
+            null,
+            null,
+            null
+        );
     }
 }
