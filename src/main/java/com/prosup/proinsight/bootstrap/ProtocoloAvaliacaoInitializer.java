@@ -94,7 +94,8 @@ public class ProtocoloAvaliacaoInitializer implements CommandLineRunner {
 
     private void criarBioimpedancia() {
         var doc = criarBasico("protocolo_bioimpedancia", "Bioimpedancia",
-            CATEGORIA_BIOIMPEDANCIA, true, Protocolo.BIOIMPEDANCIA, null, null);
+            CATEGORIA_BIOIMPEDANCIA, true, Protocolo.BIOIMPEDANCIA, null,
+            tabelaProperties.getGorduraCorporalId());
         doc.setDescricao(
             "Analise de composicao corporal por bioimpedancia eletrica, com registro dos valores "
                 + "fornecidos pelo equipamento calibrado."

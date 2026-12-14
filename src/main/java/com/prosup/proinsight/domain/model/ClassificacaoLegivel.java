@@ -16,6 +16,8 @@ public final class ClassificacaoLegivel {
         Map.entry("MÉDIO", "Médio"),
         Map.entry("BOM", "Bom"),
         Map.entry("EXCELENTE", "Excelente"),
+        Map.entry("ATLETA", "Atleta"),
+        Map.entry("ABAIXO_DA_MEDIA", "Abaixo da média"),
         Map.entry("BAIXO", "Baixo"),
         Map.entry("ELEVADO", "Elevado"),
         Map.entry("ABAIXO_DO_PESO", "Abaixo do peso"),

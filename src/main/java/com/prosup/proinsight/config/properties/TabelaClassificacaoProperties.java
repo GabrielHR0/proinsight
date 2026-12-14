@@ -8,6 +8,7 @@ public class TabelaClassificacaoProperties {
     private String cooperId = "classificacao_cooper_12min";
     private String esteiraIncrementalId = "classificacao_esteira_incremental";
     private String imcId = "classificacao_imc_oms";
+    private String gorduraCorporalId = "classificacao_gordura_corporal";
     private String fullertonSentarLevantarId = "classificacao_fullerton_sentar_levantar";
     private String fullertonFlexaoCotoveloId = "classificacao_fullerton_flexao_cotovelo";
     private String fullertonMarcha2MinId = "classificacao_fullerton_marcha_2min";
@@ -37,6 +38,14 @@ public class TabelaClassificacaoProperties {
 
     public void setImcId(String imcId) {
         this.imcId = imcId;
+    }
+
+    public String getGorduraCorporalId() {
+        return gorduraCorporalId;
+    }
+
+    public void setGorduraCorporalId(String gorduraCorporalId) {
+        this.gorduraCorporalId = gorduraCorporalId;
     }
 
     public String getFullertonSentarLevantarId() {

@@ -277,6 +277,10 @@ public class LaudoService {
             adicionar(medidas, "Percentual de gordura", formatarValor(bio.getPercentualGordura(), " %"));
             adicionar(medidas, "Massa magra", formatarValor(bio.getMassaMagraKg(), " kg"));
             adicionar(medidas, "Massa gorda", formatarValor(bio.getMassaGordaKg(), " kg"));
+            if (bio.getPesoKg() != null && bio.getAlturaCm() != null && bio.getAlturaCm() > 0) {
+                double metros = bio.getAlturaCm() / 100.0;
+                adicionar(medidas, "IMC", formatarValor(bio.getPesoKg() / (metros * metros), " kg/m²"));
+            }
             adicionar(medidas, "Água corporal", formatarValor(bio.getAguaCorporalPercentual(), " %"));
             adicionar(medidas, "Gordura visceral", formatarValor(bio.getGorduraVisceral(), ""));
             adicionar(medidas, "TMB", formatarValor(bio.getTmbKcal(), " kcal"));

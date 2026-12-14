@@ -247,6 +247,105 @@ class LaudoPdfRendererTest {
         gravarAmostra("laudo-imc", html, pdf);
     }
 
+    @Test
+    @DisplayName("renderiza o template de bioimpedancia com composicao e regua ACSM")
+    void renderizaTemplateBioimpedanciaComComposicao() throws Exception {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setTemplateMode("HTML");
+
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+
+        SvgChartRenderer charts = new SvgChartRenderer();
+        LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
+            "Régua normativa — percentual de gordura",
+            "%",
+            "ACSM · Masculino · 36 anos · faixa 30 a 39 anos",
+            16.0,
+            2.0,
+            28.9,
+            List.of(
+                new LaudoPdfData.Faixa("Atleta", 2.0, 11.3, ClassificacaoPalette.EXCELENTE, false),
+                new LaudoPdfData.Faixa("Excelente", 11.3, 13.8, ClassificacaoPalette.EXCELENTE, false),
+                new LaudoPdfData.Faixa("Bom", 13.8, 17.4, ClassificacaoPalette.BOM, true),
+                new LaudoPdfData.Faixa("Médio", 17.4, 20.4, ClassificacaoPalette.ATENCAO, false),
+                new LaudoPdfData.Faixa("Abaixo da média", 20.4, 24.1, ClassificacaoPalette.ATENCAO, false),
+                new LaudoPdfData.Faixa("Risco", 24.1, 28.9, ClassificacaoPalette.RISCO, false)
+            )
+        );
+        LaudoPdfData.Composicao composicao = new LaudoPdfData.Composicao(
+            72.4, 170, 25.1, 16.0, 71.5, 28.5, 51.8, 20.6, 55.0, 8.0, 1600.0, 32
+        );
+        LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
+            "laudo-bioimpedancia",
+            "Masculino",
+            "36 anos",
+            "Bom",
+            ClassificacaoPalette.BOM,
+            referencia,
+            charts.regua(referencia),
+            null,
+            composicao
+        );
+
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-bio",
+            "Maria Silva",
+            "20/05/1990",
+            "15/11/2026",
+            "Bioimpedancia",
+            "Composicao corporal por bioimpedancia",
+            "16,0",
+            "%",
+            "BOM",
+            List.of(
+                new LaudoPdfData.Medida("Peso", "72,4 kg"),
+                new LaudoPdfData.Medida("Altura", "170 cm"),
+                new LaudoPdfData.Medida("Percentual de gordura", "16,0 %"),
+                new LaudoPdfData.Medida("Massa magra", "51,8 kg"),
+                new LaudoPdfData.Medida("Massa gorda", "20,6 kg"),
+                new LaudoPdfData.Medida("IMC", "25,1 kg/m²"),
+                new LaudoPdfData.Medida("Água corporal", "55,0 %"),
+                new LaudoPdfData.Medida("Gordura visceral", "8"),
+                new LaudoPdfData.Medida("TMB", "1600 kcal"),
+                new LaudoPdfData.Medida("Idade metabólica", "32 anos")
+            ),
+            "Avaliação de rotina em jejum",
+            "Carlos Avaliador",
+            "123456-G/SP",
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-bio"),
+            "https://app.proinsight.test/v/codigo-bio",
+            visual
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine.process("laudo-bioimpedancia", context);
+
+        assertThat(html).contains("Bioimpedância elétrica", "Gordura corporal", "Massa magra",
+                "Massa gorda", "IMC calculado", "Distribuição da massa corporal",
+                "Régua normativa", "<svg", "viewBox=\"0 0 1000 112\"",
+                "Parâmetros adicionais medidos", "Gordura visceral", "Taxa metabólica basal",
+                "Bioimpedância")
+            .doesNotContain("Frequência cardíaca durante o teste");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(pdf).isNotEmpty();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(8_000);
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-bioimpedancia", html, pdf);
+    }
+
     private static void gravarAmostra(String nome, String html, byte[] pdf) {
         String destino = System.getProperty("laudo.visual.output");
         if (destino == null || destino.isBlank()) {

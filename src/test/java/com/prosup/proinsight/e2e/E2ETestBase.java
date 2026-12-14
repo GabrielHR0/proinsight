@@ -120,6 +120,7 @@ public abstract class E2ETestBase {
             "classificacao_cooper_12min",
             "classificacao_esteira_incremental",
             "classificacao_imc_oms",
+            "classificacao_gordura_corporal",
             "classificacao_fullerton_sentar_levantar",
             "classificacao_fullerton_flexao_cotovelo",
             "classificacao_fullerton_marcha_2min",

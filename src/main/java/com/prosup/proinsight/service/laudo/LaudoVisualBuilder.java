@@ -61,13 +61,28 @@ public class LaudoVisualBuilder {
         }
         Protocolo tipo = tipo(protocolo, medicao);
         String template = template(tipo);
-        String classificacao = LaudoService.classificacaoPrincipal(medicao);
-        String legivel = ClassificacaoLegivel.humanizar(classificacao);
-        String cor = ClassificacaoPalette.cor(classificacao != null ? classificacao : legivel);
         Integer idade = idade(cliente, avaliacao);
         String sexo = sexo(cliente);
 
         LaudoPdfData.Referencia referencia = referencia(tipo, protocolo, cliente, medicao, idade);
+        LaudoPdfData.Faixa faixaAtual = referencia == null ? null : referencia.faixas().stream()
+            .filter(LaudoPdfData.Faixa::atual)
+            .findFirst()
+            .orElse(null);
+        String classificacao = LaudoService.classificacaoPrincipal(medicao);
+        String legivel;
+        String cor;
+        if (classificacao != null) {
+            legivel = ClassificacaoLegivel.humanizar(classificacao);
+            cor = ClassificacaoPalette.cor(classificacao);
+        } else if (faixaAtual != null) {
+            legivel = faixaAtual.rotulo();
+            cor = faixaAtual.cor();
+        } else {
+            legivel = null;
+            cor = ClassificacaoPalette.NEUTRO;
+        }
+
         String reguaSvg = referencia != null ? charts.regua(referencia) : null;
         String graficoFcSvg = medicao instanceof MedicaoVo2MaxDocument vo2
             ? charts.linhaFc(pontosFc(vo2))
@@ -81,7 +96,8 @@ public class LaudoVisualBuilder {
             cor,
             referencia,
             reguaSvg,
-            graficoFcSvg
+            graficoFcSvg,
+            composicao(medicao)
         );
     }
 
@@ -182,6 +198,48 @@ public class LaudoVisualBuilder {
         );
     }
 
+    private static LaudoPdfData.Composicao composicao(MedicaoDocument medicao) {
+        if (!(medicao instanceof MedicaoBioimpedanciaDocument bio)) {
+            return null;
+        }
+        Double peso = bio.getPesoKg();
+        Double percentualGordura = bio.getPercentualGordura();
+        Double percentualMagra = percentual(peso, bio.getMassaMagraKg());
+        Double percentualGorda = percentual(peso, bio.getMassaGordaKg());
+        if (percentualMagra == null && percentualGordura != null) {
+            percentualMagra = Math.max(0.0, 100.0 - percentualGordura);
+        }
+        if (percentualGorda == null) {
+            percentualGorda = percentualGordura;
+        }
+        Double imc = null;
+        if (peso != null && bio.getAlturaCm() != null && bio.getAlturaCm() > 0) {
+            double metros = bio.getAlturaCm() / 100.0;
+            imc = peso / (metros * metros);
+        }
+        return new LaudoPdfData.Composicao(
+            peso,
+            bio.getAlturaCm(),
+            imc,
+            percentualGordura,
+            percentualMagra,
+            percentualGorda,
+            bio.getMassaMagraKg(),
+            bio.getMassaGordaKg(),
+            bio.getAguaCorporalPercentual(),
+            bio.getGorduraVisceral(),
+            bio.getTmbKcal(),
+            bio.getIdadeMetabolica()
+        );
+    }
+
+    private static Double percentual(Double peso, Double massa) {
+        if (peso == null || peso <= 0 || massa == null) {
+            return null;
+        }
+        return massa / peso * 100.0;
+    }
+
     private static String template(Protocolo tipo) {
         if (tipo == null) {
             return "laudo";
@@ -189,6 +247,7 @@ public class LaudoVisualBuilder {
         return switch (tipo) {
             case COOPER -> "laudo-cooper";
             case IMC -> "laudo-imc";
+            case BIOIMPEDANCIA -> "laudo-bioimpedancia";
             default -> "laudo";
         };
     }
@@ -277,7 +336,11 @@ public class LaudoVisualBuilder {
         } else if (idadeMax != null) {
             partes.add("até " + idadeMax + " anos");
         }
-        return String.join(" · ", partes);
+        String contexto = String.join(" · ", partes);
+        if (tipo == Protocolo.BIOIMPEDANCIA) {
+            return contexto.isBlank() ? "Classificação ACSM" : "ACSM · " + contexto;
+        }
+        return contexto;
     }
 
     private static Sexo sexoDoCodigo(String codigo) {

@@ -7,6 +7,7 @@ import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
@@ -233,5 +234,78 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         assertThat(verificacao.unidade()).isEqualTo("kg/m²");
         assertThat(verificacao.valor()).isEqualTo(26.0);
         assertThat(verificacao.classificacao()).isEqualTo("SOBREPESO");
+    }
+
+    @Test
+    @DisplayName("emite PDF do laudo de bioimpedancia com template dedicado e percentual de gordura")
+    void deveEmitirLaudoBioimpedanciaComTemplateDedicado() {
+        String academiaId = "academia-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("Avaliador Bio " + suffix);
+        avaliador.setEmail("avaliador-bio-" + suffix + "@proinsight.test");
+        avaliador.setPassword("{noop}segredo");
+        avaliador.setCref("CREF-" + suffix);
+        avaliador = userRepository.save(avaliador);
+        avaliadorId = avaliador.getId();
+
+        ClienteDocument cliente = new ClienteDocument();
+        cliente.setFullName("Joao Bioimpedancia");
+        cliente.setEmail("joao-bio-" + suffix + "@proinsight.test");
+        cliente.setDataNascimento(LocalDate.of(1990, 5, 20));
+        cliente.setSexo(Sexo.MASCULINO);
+        cliente.setAcademiaId(academiaId);
+        cliente.setAvaliadorId(avaliador.getId());
+        cliente = clienteRepository.save(cliente);
+        clienteId = cliente.getId();
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setNome("Bioimpedancia");
+        protocolo.setCategoria("bioimpedancia");
+        protocolo.setProtocolo(Protocolo.BIOIMPEDANCIA);
+        protocolo.setTabelaClassificacaoId("classificacao_gordura_corporal");
+        protocolo = protocoloRepository.save(protocolo);
+        protocoloId = protocolo.getId();
+
+        MedicaoBioimpedanciaDocument medicao = new MedicaoBioimpedanciaDocument();
+        medicao.setMedidoEm(Instant.parse("2026-11-20T09:00:00Z"));
+        medicao.setPesoKg(72.4);
+        medicao.setAlturaCm(170);
+        medicao.setPercentualGordura(28.5);
+        medicao.setMassaMagraKg(51.8);
+        medicao.setMassaGordaKg(20.6);
+        medicao.setAguaCorporalPercentual(55.0);
+        medicao.setGorduraVisceral(9.0);
+        medicao.setTmbKcal(1600.0);
+        medicao.setIdadeMetabolica(33);
+        medicao.setObservacoes("Avaliacao de composicao corporal em jejum");
+
+        AvaliacaoFisicaDocument avaliacao = new AvaliacaoFisicaDocument();
+        avaliacao.setClienteId(cliente.getId());
+        avaliacao.setAvaliadorId(avaliador.getId());
+        avaliacao.setProtocoloId(protocolo.getId());
+        avaliacao.setAcademiaId(academiaId);
+        avaliacao.setMedicoes(List.of(medicao));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+        avaliacaoId = avaliacao.getId();
+        avaliacao.setCreatedAt(Instant.parse("2026-11-20T09:00:00Z"));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+
+        TenantContext.setAcademiaId(academiaId);
+
+        byte[] pdf = laudoService.gerarPdf(avaliacaoId);
+
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        assertThat(pdf.length).isGreaterThan(4_000);
+
+        AvaliacaoFisicaDocument emitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(emitida.getVerificationCode()).isNotBlank();
+
+        LaudoVerificacaoResponse verificacao = laudoService.verificar(emitida.getVerificationCode());
+        assertThat(verificacao.integro()).isTrue();
+        assertThat(verificacao.tipo()).isEqualTo("Composicao corporal por bioimpedancia");
+        assertThat(verificacao.unidade()).isEqualTo("%");
+        assertThat(verificacao.valor()).isEqualTo(28.5);
     }
 }

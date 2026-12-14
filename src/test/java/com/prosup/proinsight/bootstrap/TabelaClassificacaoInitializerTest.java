@@ -38,6 +38,7 @@ class TabelaClassificacaoInitializerTest {
         properties.setCooperId("cooper");
         properties.setEsteiraIncrementalId("esteira");
         properties.setImcId("imc");
+        properties.setGorduraCorporalId("gordura");
         properties.setFullertonSentarLevantarId("fullerton-sl");
         properties.setFullertonFlexaoCotoveloId("fullerton-fc");
         properties.setFullertonMarcha2MinId("fullerton-m2");
@@ -48,7 +49,7 @@ class TabelaClassificacaoInitializerTest {
     }
 
     @Test
-    @DisplayName("Primeira execução salva 9 tabelas e segunda execução com dados idênticos não grava nada")
+    @DisplayName("Primeira execução salva 10 tabelas e segunda execução com dados idênticos não grava nada")
     void secondRunWithUnchangedTablesSkipsSaves() {
         Map<String, TabelaClassificacaoDocument> store = new HashMap<>();
 
@@ -61,8 +62,8 @@ class TabelaClassificacaoInitializerTest {
         });
 
         initializer.run();
-        assertThat(store).hasSize(9);
-        verify(repository, times(9)).save(any(TabelaClassificacaoDocument.class));
+        assertThat(store).hasSize(10);
+        verify(repository, times(10)).save(any(TabelaClassificacaoDocument.class));
 
         clearInvocations(repository);
 

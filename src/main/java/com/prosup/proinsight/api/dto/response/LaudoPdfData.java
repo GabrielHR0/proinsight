@@ -33,7 +33,35 @@ public record LaudoPdfData(
         String classificacaoCor,
         Referencia referencia,
         String reguaSvg,
-        String graficoFcSvg
+        String graficoFcSvg,
+        Composicao composicao
+    ) {
+        public Visual(String template,
+                      String clienteSexo,
+                      String clienteIdade,
+                      String classificacaoLegivel,
+                      String classificacaoCor,
+                      Referencia referencia,
+                      String reguaSvg,
+                      String graficoFcSvg) {
+            this(template, clienteSexo, clienteIdade, classificacaoLegivel, classificacaoCor,
+                referencia, reguaSvg, graficoFcSvg, null);
+        }
+    }
+
+    public record Composicao(
+        Double pesoKg,
+        Integer alturaCm,
+        Double imc,
+        Double percentualGordura,
+        Double percentualMagra,
+        Double percentualGorda,
+        Double massaMagraKg,
+        Double massaGordaKg,
+        Double aguaPercentual,
+        Double gorduraVisceral,
+        Double tmbKcal,
+        Integer idadeMetabolica
     ) {
     }
 

@@ -73,6 +73,26 @@ public class    TabelaClassificacaoInitializer implements CommandLineRunner {
         new PersistedNivelImc("OBESIDADE_III", 40.0, null, TipoLimite.INCLUSIVO, null),
     };
 
+    private record FaixaGordura(int idadeMin, int idadeMax, double essencial,
+                                double excelente, double bom, double medio,
+                                double abaixo, double risco) {}
+
+    private static final FaixaGordura[] GORDURA_MASC = {
+        new FaixaGordura(20, 29, 2.0, 7.0, 9.3, 14.0, 17.5, 22.5),
+        new FaixaGordura(30, 39, 2.0, 11.3, 13.8, 17.4, 20.4, 24.1),
+        new FaixaGordura(40, 49, 2.0, 13.6, 16.2, 19.5, 22.4, 26.0),
+        new FaixaGordura(50, 59, 2.0, 15.3, 17.8, 21.2, 24.0, 27.4),
+        new FaixaGordura(60, 99, 2.0, 15.3, 18.3, 21.9, 25.0, 28.4),
+    };
+
+    private static final FaixaGordura[] GORDURA_FEM = {
+        new FaixaGordura(20, 29, 10.0, 14.5, 17.0, 20.5, 23.6, 27.6),
+        new FaixaGordura(30, 39, 10.0, 15.5, 17.9, 21.5, 24.8, 29.2),
+        new FaixaGordura(40, 49, 10.0, 18.5, 21.2, 24.8, 28.0, 32.0),
+        new FaixaGordura(50, 59, 10.0, 21.6, 24.9, 28.4, 31.5, 35.5),
+        new FaixaGordura(60, 99, 10.0, 21.1, 25.0, 29.2, 32.4, 36.5),
+    };
+
     private static final int[] PERCENTIS_FULLERTON = {
         95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5
     };
@@ -210,6 +230,8 @@ public class    TabelaClassificacaoInitializer implements CommandLineRunner {
         criar(properties.getCooperId(), "Classificação Cooper 12 min", this::criarRaizCooper);
         criar(properties.getEsteiraIncrementalId(), "Classificação VO₂ Máx - Esteira Incremental (ACSM/AHA)", this::criarRaizEsteiraIncremental);
         criar(properties.getImcId(), "Classificação IMC - OMS", this::criarRaizImc);
+        criar(properties.getGorduraCorporalId(), "Classificação de gordura corporal - ACSM",
+                this::criarRaizGordura);
         criarFullerton();
     }
 
@@ -439,6 +461,34 @@ public class    TabelaClassificacaoInitializer implements CommandLineRunner {
             raiz.addComponente(faixa);
         }
         return raiz;
+    }
+
+    private PersistedTabelaClassificacaoGenerica criarRaizGordura() {
+        var raiz = new PersistedTabelaClassificacaoGenerica();
+        raiz.addComponente(criarSexoGordura(Sexo.MASCULINO, GORDURA_MASC));
+        raiz.addComponente(criarSexoGordura(Sexo.FEMININO, GORDURA_FEM));
+        return raiz;
+    }
+
+    private static PersistedTabelaSexo criarSexoGordura(Sexo sexo, FaixaGordura[] faixas) {
+        var tabela = new PersistedTabelaSexo(sexo);
+        for (var f : faixas) {
+            var idade = new PersistedTabelaIdade(f.idadeMin(), f.idadeMax());
+            idade.addComponente(new PersistedNivelImc("ATLETA", f.essencial(), f.excelente(),
+                    TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+            idade.addComponente(new PersistedNivelImc("EXCELENTE", f.excelente(), f.bom(),
+                    TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+            idade.addComponente(new PersistedNivelImc("BOM", f.bom(), f.medio(),
+                    TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+            idade.addComponente(new PersistedNivelImc("MEDIO", f.medio(), f.abaixo(),
+                    TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+            idade.addComponente(new PersistedNivelImc("ABAIXO_DA_MEDIA", f.abaixo(), f.risco(),
+                    TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+            idade.addComponente(new PersistedNivelImc("RISCO", f.risco(), null,
+                    TipoLimite.INCLUSIVO, null));
+            tabela.addComponente(idade);
+        }
+        return tabela;
     }
 
     private static void preencherSexosGenerico(PersistedTabelaClassificacaoGenerica raiz, Faixa[] masculino, Faixa[] feminino) {

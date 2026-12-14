@@ -63,13 +63,8 @@ public class ReferenciaClassificacaoService {
                 return null;
             }
             List<NivelReferenciaResponse> niveis = ordenarPorMinimo(faixa.getChildren().stream()
-                .filter(NivelVo2Max.class::isInstance)
-                .map(nivel -> {
-                    NivelVo2Max n = (NivelVo2Max) nivel;
-                    return toReferencia(n.getClassificacao(), n.getMin(), n.getMax(),
-                        n.getTipoMin() != null ? n.getTipoMin().name() : null,
-                        n.getTipoMax() != null ? n.getTipoMax().name() : null);
-                })
+                .map(ReferenciaClassificacaoService::toReferencia)
+                .filter(java.util.Objects::nonNull)
                 .collect(Collectors.toList()));
             if (niveis.isEmpty()) {
                 return null;
@@ -126,6 +121,20 @@ public class ReferenciaClassificacaoService {
         ordenados.sort(Comparator.comparing(NivelReferenciaResponse::min,
             Comparator.nullsFirst(Comparator.naturalOrder())));
         return List.copyOf(ordenados);
+    }
+
+    private static NivelReferenciaResponse toReferencia(Component child) {
+        if (child instanceof NivelVo2Max n) {
+            return toReferencia(n.getClassificacao(), n.getMin(), n.getMax(),
+                n.getTipoMin() != null ? n.getTipoMin().name() : null,
+                n.getTipoMax() != null ? n.getTipoMax().name() : null);
+        }
+        if (child instanceof NivelImc n) {
+            return toReferencia(n.getClassificacao(), n.getMin(), n.getMax(),
+                n.getTipoMin() != null ? n.getTipoMin().name() : null,
+                n.getTipoMax() != null ? n.getTipoMax().name() : null);
+        }
+        return null;
     }
 
     private static NivelReferenciaResponse toReferencia(String classificacao, Double min, Double max,

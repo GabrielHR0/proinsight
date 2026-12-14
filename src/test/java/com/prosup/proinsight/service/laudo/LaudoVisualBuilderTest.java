@@ -9,6 +9,7 @@ import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.domain.model.composite.Component;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -148,6 +150,61 @@ class LaudoVisualBuilderTest {
             .singleElement()
             .extracting(LaudoPdfData.Faixa::rotulo)
             .isEqualTo("Sobrepeso");
+    }
+
+    @Test
+    @DisplayName("monta visual de bioimpedancia com template dedicado, composicao e faixa ACSM")
+    void montaVisualBioimpedancia() {
+        TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();
+        documento.setId("classificacao_gordura_corporal");
+        TabelaClassificacao tabela = new TabelaClassificacao(
+            "classificacao_gordura_corporal", "Gordura corporal", mock(Component.class));
+
+        when(tabelaRepository.findById("classificacao_gordura_corporal")).thenReturn(Optional.of(documento));
+        when(tabelaMapper.toDomain(documento)).thenReturn(tabela);
+        when(referenciaService.extrair(eq(tabela.getRaiz()), eq(Sexo.MASCULINO), any()))
+            .thenReturn(new ReferenciaClassificacaoResponse(
+                "MASCULINO", 30, 39, List.of(
+                    new NivelReferenciaResponse("ATLETA", "Atleta", 2.0, 11.3, ">=", "<"),
+                    new NivelReferenciaResponse("EXCELENTE", "Excelente", 11.3, 13.8, ">=", "<"),
+                    new NivelReferenciaResponse("BOM", "Bom", 13.8, 17.4, ">=", "<"),
+                    new NivelReferenciaResponse("MEDIO", "Médio", 17.4, 20.4, ">=", "<"),
+                    new NivelReferenciaResponse("ABAIXO_DA_MEDIA", "Abaixo da média", 20.4, 24.1, ">=", "<"),
+                    new NivelReferenciaResponse("RISCO", "Risco", 24.1, null, ">=", null)
+                )
+            ));
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setId("protocolo_bioimpedancia");
+        protocolo.setNome("Bioimpedancia");
+        protocolo.setProtocolo(Protocolo.BIOIMPEDANCIA);
+        protocolo.setTabelaClassificacaoId("classificacao_gordura_corporal");
+
+        MedicaoBioimpedanciaDocument medicao = new MedicaoBioimpedanciaDocument();
+        medicao.setPesoKg(72.4);
+        medicao.setAlturaCm(170);
+        medicao.setPercentualGordura(16.0);
+        medicao.setMassaMagraKg(51.8);
+        medicao.setMassaGordaKg(20.6);
+        medicao.setAguaCorporalPercentual(55.0);
+        medicao.setGorduraVisceral(8.0);
+        medicao.setTmbKcal(1600.0);
+        medicao.setIdadeMetabolica(32);
+
+        LaudoPdfData.Visual visual = builder.construir(
+            avaliacao(), cliente(), protocolo, medicao);
+
+        assertThat(visual.template()).isEqualTo("laudo-bioimpedancia");
+        assertThat(visual.classificacaoLegivel()).isEqualTo("Bom");
+        assertThat(visual.classificacaoCor()).isEqualTo(ClassificacaoPalette.BOM);
+        assertThat(visual.reguaSvg()).contains("<svg");
+        assertThat(visual.graficoFcSvg()).isNull();
+        assertThat(visual.referencia().unidade()).isEqualTo("%");
+        assertThat(visual.referencia().contexto()).contains("ACSM", "Masculino", "30 a 39");
+        assertThat(visual.composicao()).isNotNull();
+        assertThat(visual.composicao().percentualMagra()).isCloseTo(71.5, within(0.1));
+        assertThat(visual.composicao().percentualGorda()).isCloseTo(28.4, within(0.1));
+        assertThat(visual.composicao().imc()).isCloseTo(25.05, within(0.01));
     }
 
     @Test
