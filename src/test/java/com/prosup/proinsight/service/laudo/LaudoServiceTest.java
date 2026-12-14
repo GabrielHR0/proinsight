@@ -7,6 +7,7 @@ import com.prosup.proinsight.api.dto.response.LaudoVerificacaoResponse;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.AvaliacaoFisicaRepository;
@@ -160,6 +161,15 @@ class LaudoServiceTest {
         assertThat(response.avaliadorCref()).isEqualTo("123456-G/SP");
         assertThat(response.valor()).isEqualTo(28.5);
         assertThat(response.unidade()).isEqualTo("%");
+    }
+
+    @Test
+    @DisplayName("unidade principal do IMC usa metro quadrado")
+    void unidadePrincipalImcUsaMetroQuadrado() {
+        MedicaoImcDocument medicao = new MedicaoImcDocument();
+        medicao.setImcCalculado(26.0);
+
+        assertThat(LaudoService.unidadePrincipal(medicao)).isEqualTo("kg/m²");
     }
 
     @Test

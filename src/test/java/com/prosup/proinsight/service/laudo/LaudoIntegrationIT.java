@@ -7,6 +7,7 @@ import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.UserDocument;
@@ -162,5 +163,75 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         LaudoVerificacaoResponse adulterada = laudoService.verificar(codigo);
         assertThat(adulterada.integro()).isFalse();
         assertThat(adulterada.valor()).isEqualTo(99.9);
+    }
+
+    @Test
+    @DisplayName("emite PDF do laudo IMC com template dedicado e unidade kg/m2")
+    void deveEmitirLaudoImcComTemplateDedicado() {
+        String academiaId = "academia-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("Avaliador IMC " + suffix);
+        avaliador.setEmail("avaliador-imc-" + suffix + "@proinsight.test");
+        avaliador.setPassword("{noop}segredo");
+        avaliador.setCref("CREF-" + suffix);
+        avaliador = userRepository.save(avaliador);
+        avaliadorId = avaliador.getId();
+
+        ClienteDocument cliente = new ClienteDocument();
+        cliente.setFullName("Joao IMC");
+        cliente.setEmail("joao-imc-" + suffix + "@proinsight.test");
+        cliente.setDataNascimento(LocalDate.of(1985, 3, 12));
+        cliente.setSexo(Sexo.MASCULINO);
+        cliente.setAcademiaId(academiaId);
+        cliente.setAvaliadorId(avaliador.getId());
+        cliente = clienteRepository.save(cliente);
+        clienteId = cliente.getId();
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setNome("IMC - OMS");
+        protocolo.setCategoria("antropometrico");
+        protocolo.setProtocolo(Protocolo.IMC);
+        protocolo.setStrategyKey("imc");
+        protocolo.setTabelaClassificacaoId("classificacao_imc_oms");
+        protocolo = protocoloRepository.save(protocolo);
+        protocoloId = protocolo.getId();
+
+        MedicaoImcDocument medicao = new MedicaoImcDocument();
+        medicao.setMedidoEm(Instant.parse("2026-11-20T09:00:00Z"));
+        medicao.setMassaCorporalGramas(82_400);
+        medicao.setAlturaCm(178);
+        medicao.setImcCalculado(26.0);
+        medicao.setClassificacaoImc("SOBREPESO");
+        medicao.setObservacoes("Avaliacao antropometrica de rotina");
+
+        AvaliacaoFisicaDocument avaliacao = new AvaliacaoFisicaDocument();
+        avaliacao.setClienteId(cliente.getId());
+        avaliacao.setAvaliadorId(avaliador.getId());
+        avaliacao.setProtocoloId(protocolo.getId());
+        avaliacao.setAcademiaId(academiaId);
+        avaliacao.setMedicoes(List.of(medicao));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+        avaliacaoId = avaliacao.getId();
+        avaliacao.setCreatedAt(Instant.parse("2026-11-20T09:00:00Z"));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+
+        TenantContext.setAcademiaId(academiaId);
+
+        byte[] pdf = laudoService.gerarPdf(avaliacaoId);
+
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        assertThat(pdf.length).isGreaterThan(4_000);
+
+        AvaliacaoFisicaDocument emitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(emitida.getVerificationCode()).isNotBlank();
+
+        LaudoVerificacaoResponse verificacao = laudoService.verificar(emitida.getVerificationCode());
+        assertThat(verificacao.integro()).isTrue();
+        assertThat(verificacao.tipo()).isEqualTo("Indice de Massa Corporal");
+        assertThat(verificacao.unidade()).isEqualTo("kg/m²");
+        assertThat(verificacao.valor()).isEqualTo(26.0);
+        assertThat(verificacao.classificacao()).isEqualTo("SOBREPESO");
     }
 }

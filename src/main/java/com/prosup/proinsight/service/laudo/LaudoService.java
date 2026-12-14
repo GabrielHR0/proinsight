@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prosup.proinsight.api.dto.response.LaudoPdfData;
 import com.prosup.proinsight.api.dto.response.LaudoVerificacaoResponse;
 import com.prosup.proinsight.config.TenantContext;
+import com.prosup.proinsight.domain.model.ClassificacaoLegivel;
 import com.prosup.proinsight.domain.model.PercentilFaixa;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
@@ -268,8 +269,8 @@ public class LaudoService {
         } else if (medicao instanceof MedicaoImcDocument imc) {
             adicionar(medidas, "Peso", formatarValor(imc.getPesoKg(), " kg"));
             adicionar(medidas, "Altura", formatarValor(imc.getAlturaCm(), " cm"));
-            adicionar(medidas, "IMC", formatarValor(imc.getImcCalculado(), " kg/m2"));
-            adicionar(medidas, "Classificação", imc.getClassificacaoImc());
+            adicionar(medidas, "IMC", formatarValor(imc.getImcCalculado(), " kg/m²"));
+            adicionar(medidas, "Classificação", ClassificacaoLegivel.humanizar(imc.getClassificacaoImc()));
         } else if (medicao instanceof MedicaoBioimpedanciaDocument bio) {
             adicionar(medidas, "Peso", formatarValor(bio.getPesoKg(), " kg"));
             adicionar(medidas, "Altura", formatarValor(bio.getAlturaCm(), " cm"));
@@ -322,7 +323,7 @@ public class LaudoService {
             return "mL/kg/min";
         }
         if (medicao instanceof MedicaoImcDocument) {
-            return "kg/m2";
+            return "kg/m²";
         }
         if (medicao instanceof MedicaoBioimpedanciaDocument) {
             return "%";

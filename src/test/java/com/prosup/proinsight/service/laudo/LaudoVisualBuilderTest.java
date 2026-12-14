@@ -9,6 +9,7 @@ import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.domain.model.composite.Component;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
@@ -92,6 +93,61 @@ class LaudoVisualBuilderTest {
             .singleElement()
             .extracting(LaudoPdfData.Faixa::rotulo)
             .isEqualTo("Bom");
+    }
+
+    @Test
+    @DisplayName("monta visual IMC com template dedicado, regua OMS e primeira faixa aberta")
+    void montaVisualImc() {
+        TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();
+        documento.setId("classificacao_imc_oms");
+        TabelaClassificacao tabela = new TabelaClassificacao(
+            "classificacao_imc_oms", "IMC", mock(Component.class));
+
+        when(tabelaRepository.findById("classificacao_imc_oms")).thenReturn(Optional.of(documento));
+        when(tabelaMapper.toDomain(documento)).thenReturn(tabela);
+        when(referenciaService.extrair(eq(tabela.getRaiz()), any(), any()))
+            .thenReturn(new ReferenciaClassificacaoResponse(
+                null, null, null, List.of(
+                    new NivelReferenciaResponse("ABAIXO_DO_PESO", "Abaixo do peso", null, 18.5, null, "<"),
+                    new NivelReferenciaResponse("NORMAL", "Normal", 18.5, 25.0, ">=", "<"),
+                    new NivelReferenciaResponse("SOBREPESO", "Sobrepeso", 25.0, 30.0, ">=", "<"),
+                    new NivelReferenciaResponse("OBESIDADE_I", "Obesidade I", 30.0, 35.0, ">=", "<"),
+                    new NivelReferenciaResponse("OBESIDADE_II", "Obesidade II", 35.0, 40.0, ">=", "<"),
+                    new NivelReferenciaResponse("OBESIDADE_III", "Obesidade III", 40.0, null, ">=", null)
+                )
+            ));
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setId("protocolo_imc_oms");
+        protocolo.setNome("IMC - OMS");
+        protocolo.setProtocolo(Protocolo.IMC);
+        protocolo.setTabelaClassificacaoId("classificacao_imc_oms");
+
+        MedicaoImcDocument medicao = new MedicaoImcDocument();
+        medicao.setMassaCorporalGramas(82_400);
+        medicao.setAlturaCm(178);
+        medicao.setImcCalculado(26.0);
+        medicao.setClassificacaoImc("SOBREPESO");
+
+        LaudoPdfData.Visual visual = builder.construir(
+            avaliacao(), cliente(), protocolo, medicao);
+
+        assertThat(visual.template()).isEqualTo("laudo-imc");
+        assertThat(visual.classificacaoLegivel()).isEqualTo("Sobrepeso");
+        assertThat(visual.classificacaoCor()).isEqualTo(ClassificacaoPalette.ATENCAO);
+        assertThat(visual.graficoFcSvg()).isNull();
+        assertThat(visual.reguaSvg()).contains("<svg");
+        assertThat(visual.referencia().unidade()).isEqualTo("kg/m²");
+        assertThat(visual.referencia().marcador()).isEqualTo(26.0);
+        assertThat(visual.referencia().contexto()).isEqualTo("Classificação OMS para adultos");
+        assertThat(visual.referencia().faixas()).hasSize(6);
+        assertThat(visual.referencia().faixas().get(0).min()).isZero();
+        assertThat(visual.referencia().faixas().get(0).max()).isEqualTo(18.5);
+        assertThat(visual.referencia().faixas())
+            .filteredOn(LaudoPdfData.Faixa::atual)
+            .singleElement()
+            .extracting(LaudoPdfData.Faixa::rotulo)
+            .isEqualTo("Sobrepeso");
     }
 
     @Test

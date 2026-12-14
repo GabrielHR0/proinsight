@@ -38,6 +38,35 @@ class SvgChartRendererTest {
     }
 
     @Test
+    @DisplayName("gera regua IMC com limites decimais e unidade metro quadrado")
+    void geraReguaImc() {
+        LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
+            "Régua normativa — IMC (OMS)",
+            "kg/m²",
+            "Classificação OMS para adultos",
+            26.0,
+            0.0,
+            48.0,
+            List.of(
+                new LaudoPdfData.Faixa("Abaixo do peso", 0.0, 18.5, ClassificacaoPalette.BAIXO, false),
+                new LaudoPdfData.Faixa("Normal", 18.5, 25.0, ClassificacaoPalette.BOM, false),
+                new LaudoPdfData.Faixa("Sobrepeso", 25.0, 30.0, ClassificacaoPalette.ATENCAO, true),
+                new LaudoPdfData.Faixa("Obesidade I", 30.0, 35.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Obesidade II", 35.0, 40.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Obesidade III", 40.0, 48.0, ClassificacaoPalette.RISCO, false)
+            )
+        );
+
+        String svg = renderer.regua(referencia);
+
+        assertThat(svg)
+            .contains("<svg", "viewBox=\"0 0 1000 112\"")
+            .contains("Abaixo do peso", "Sobrepeso")
+            .contains("18,5", "26 kg/m²")
+            .contains("40", "48");
+    }
+
+    @Test
     @DisplayName("escapa texto das faixas para nao quebrar o XML")
     void escapaTextoDasFaixas() {
         LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(

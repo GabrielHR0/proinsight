@@ -9,7 +9,10 @@ import com.prosup.proinsight.domain.model.ClassificacaoLegivel;
 import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoFuncionalDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.TabelaClassificacaoDocument;
@@ -57,7 +60,7 @@ public class LaudoVisualBuilder {
             return null;
         }
         Protocolo tipo = tipo(protocolo, medicao);
-        String template = tipo == Protocolo.COOPER ? "laudo-cooper" : "laudo";
+        String template = template(tipo);
         String classificacao = LaudoService.classificacaoPrincipal(medicao);
         String legivel = ClassificacaoLegivel.humanizar(classificacao);
         String cor = ClassificacaoPalette.cor(classificacao != null ? classificacao : legivel);
@@ -120,6 +123,10 @@ public class LaudoVisualBuilder {
             .mapToDouble(Double::doubleValue)
             .min()
             .orElse(0.0);
+        boolean faixaInferiorAberta = niveis.stream().anyMatch(nivel -> nivel.min() == null);
+        if (faixaInferiorAberta) {
+            min = 0.0;
+        }
         double maiorMin = niveis.stream()
             .map(NivelReferenciaResponse::min)
             .filter(Objects::nonNull)
@@ -167,7 +174,7 @@ public class LaudoVisualBuilder {
         return new LaudoPdfData.Referencia(
             titulo(tipo),
             unidade(tipo, protocolo),
-            contexto(resolvida, cliente, idade),
+            contexto(tipo, resolvida, cliente, idade),
             marcador,
             min,
             max,
@@ -175,11 +182,34 @@ public class LaudoVisualBuilder {
         );
     }
 
+    private static String template(Protocolo tipo) {
+        if (tipo == null) {
+            return "laudo";
+        }
+        return switch (tipo) {
+            case COOPER -> "laudo-cooper";
+            case IMC -> "laudo-imc";
+            default -> "laudo";
+        };
+    }
+
     private static Protocolo tipo(ProtocoloAvaliacaoDocument protocolo, MedicaoDocument medicao) {
         if (medicao instanceof MedicaoVo2MaxDocument vo2 && vo2.getProtocolo() != null) {
             return vo2.getProtocolo();
         }
-        return protocolo != null ? protocolo.getProtocolo() : null;
+        if (protocolo != null && protocolo.getProtocolo() != null) {
+            return protocolo.getProtocolo();
+        }
+        if (medicao instanceof MedicaoImcDocument) {
+            return Protocolo.IMC;
+        }
+        if (medicao instanceof MedicaoBioimpedanciaDocument) {
+            return Protocolo.BIOIMPEDANCIA;
+        }
+        if (medicao instanceof MedicaoFuncionalDocument) {
+            return Protocolo.AVALIACAO_FUNCIONAL_IDOSO;
+        }
+        return null;
     }
 
     private static Double marcador(Protocolo tipo, MedicaoDocument medicao) {
@@ -221,9 +251,13 @@ public class LaudoVisualBuilder {
             : "";
     }
 
-    private static String contexto(ReferenciaClassificacaoResponse referencia,
+    private static String contexto(Protocolo tipo,
+                                   ReferenciaClassificacaoResponse referencia,
                                    ClienteDocument cliente,
                                    Integer idade) {
+        if (tipo == Protocolo.IMC) {
+            return "Classificação OMS para adultos";
+        }
         List<String> partes = new ArrayList<>();
         Sexo sexo = referencia.sexo() != null
             ? sexoDoCodigo(referencia.sexo())

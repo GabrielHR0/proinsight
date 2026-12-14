@@ -158,10 +158,96 @@ class LaudoPdfRendererTest {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
         }
 
-        gravarAmostra(html, pdf);
+        gravarAmostra("laudo-cooper", html, pdf);
     }
 
-    private static void gravarAmostra(String html, byte[] pdf) {
+    @Test
+    @DisplayName("renderiza o template IMC com regua SVG e medidas antropometricas")
+    void renderizaTemplateImcComSvg() throws Exception {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setTemplateMode("HTML");
+
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+
+        SvgChartRenderer charts = new SvgChartRenderer();
+        LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
+            "Régua normativa — IMC (OMS)",
+            "kg/m²",
+            "Classificação OMS para adultos",
+            26.0,
+            0.0,
+            48.0,
+            List.of(
+                new LaudoPdfData.Faixa("Abaixo do peso", 0.0, 18.5, ClassificacaoPalette.BAIXO, false),
+                new LaudoPdfData.Faixa("Normal", 18.5, 25.0, ClassificacaoPalette.BOM, false),
+                new LaudoPdfData.Faixa("Sobrepeso", 25.0, 30.0, ClassificacaoPalette.ATENCAO, true),
+                new LaudoPdfData.Faixa("Obesidade I", 30.0, 35.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Obesidade II", 35.0, 40.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Obesidade III", 40.0, 48.0, ClassificacaoPalette.RISCO, false)
+            )
+        );
+        LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
+            "laudo-imc",
+            "Masculino",
+            "36 anos",
+            "Sobrepeso",
+            ClassificacaoPalette.ATENCAO,
+            referencia,
+            charts.regua(referencia),
+            null
+        );
+
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-imc",
+            "Maria Silva",
+            "20/05/1990",
+            "15/11/2026",
+            "IMC - OMS",
+            "Indice de Massa Corporal",
+            "26,0",
+            "kg/m²",
+            "SOBREPESO",
+            List.of(
+                new LaudoPdfData.Medida("Peso", "82,4 kg"),
+                new LaudoPdfData.Medida("Altura", "178 cm"),
+                new LaudoPdfData.Medida("IMC", "26,0 kg/m²"),
+                new LaudoPdfData.Medida("Classificação", "Sobrepeso")
+            ),
+            "Avaliação antropométrica de rotina",
+            "Carlos Avaliador",
+            "123456-G/SP",
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-imc"),
+            "https://app.proinsight.test/v/codigo-imc",
+            visual
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine.process("laudo-imc", context);
+
+        assertThat(html).contains("Índice de Massa Corporal", "Régua normativa", "<svg",
+            "viewBox=\"0 0 1000 112\"", "kg/m²", "Sobrepeso", "18,5", "IMC = massa corporal")
+            .doesNotContain("Frequência cardíaca durante o teste");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(pdf).isNotEmpty();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(8_000);
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-imc", html, pdf);
+    }
+
+    private static void gravarAmostra(String nome, String html, byte[] pdf) {
         String destino = System.getProperty("laudo.visual.output");
         if (destino == null || destino.isBlank()) {
             return;
@@ -169,8 +255,8 @@ class LaudoPdfRendererTest {
         try {
             Path diretorio = Path.of(destino);
             Files.createDirectories(diretorio);
-            Files.writeString(diretorio.resolve("laudo-cooper.html"), html);
-            Files.write(diretorio.resolve("laudo-cooper.pdf"), pdf);
+            Files.writeString(diretorio.resolve(nome + ".html"), html);
+            Files.write(diretorio.resolve(nome + ".pdf"), pdf);
         } catch (IOException ex) {
             throw new IllegalStateException("Nao foi possivel gravar a amostra visual do laudo", ex);
         }
