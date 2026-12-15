@@ -34,7 +34,8 @@ public record LaudoPdfData(
         Referencia referencia,
         String reguaSvg,
         String graficoFcSvg,
-        Composicao composicao
+        Composicao composicao,
+        Funcional funcional
     ) {
         public Visual(String template,
                       String clienteSexo,
@@ -45,8 +46,37 @@ public record LaudoPdfData(
                       String reguaSvg,
                       String graficoFcSvg) {
             this(template, clienteSexo, clienteIdade, classificacaoLegivel, classificacaoCor,
-                referencia, reguaSvg, graficoFcSvg, null);
+                referencia, reguaSvg, graficoFcSvg, null, null);
         }
+
+        public Visual(String template,
+                      String clienteSexo,
+                      String clienteIdade,
+                      String classificacaoLegivel,
+                      String classificacaoCor,
+                      Referencia referencia,
+                      String reguaSvg,
+                      String graficoFcSvg,
+                      Composicao composicao) {
+            this(template, clienteSexo, clienteIdade, classificacaoLegivel, classificacaoCor,
+                referencia, reguaSvg, graficoFcSvg, composicao, null);
+        }
+    }
+
+    public record Funcional(
+        Double percentilMedio,
+        List<Teste> testes
+    ) {
+    }
+
+    public record Teste(
+        String nome,
+        String valor,
+        String unidade,
+        String status,
+        String cor,
+        Integer percentil
+    ) {
     }
 
     public record Composicao(

@@ -5,6 +5,7 @@ import com.prosup.proinsight.api.dto.response.NivelReferenciaResponse;
 import com.prosup.proinsight.api.dto.response.ReferenciaClassificacaoResponse;
 import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.Sexo;
+import com.prosup.proinsight.domain.enums.TesteFuncionalTipo;
 import com.prosup.proinsight.domain.model.ClassificacaoLegivel;
 import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
@@ -26,6 +27,7 @@ import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -83,6 +85,12 @@ public class LaudoVisualBuilder {
             cor = ClassificacaoPalette.NEUTRO;
         }
 
+        LaudoPdfData.Funcional funcional = funcional(medicao);
+        if (funcional != null) {
+            legivel = statusPercentil(funcional.percentilMedio());
+            cor = corPercentil(funcional.percentilMedio());
+        }
+
         String reguaSvg = referencia != null ? charts.regua(referencia) : null;
         String graficoFcSvg = medicao instanceof MedicaoVo2MaxDocument vo2
             ? charts.linhaFc(pontosFc(vo2))
@@ -97,8 +105,82 @@ public class LaudoVisualBuilder {
             referencia,
             reguaSvg,
             graficoFcSvg,
-            composicao(medicao)
+            composicao(medicao),
+            funcional
         );
+    }
+
+    private static LaudoPdfData.Funcional funcional(MedicaoDocument medicao) {
+        if (!(medicao instanceof MedicaoFuncionalDocument funcional)) {
+            return null;
+        }
+        List<LaudoPdfData.Teste> testes = new ArrayList<>();
+        for (TesteFuncionalTipo tipo : TesteFuncionalTipo.values()) {
+            Double valor = valorTeste(funcional, tipo);
+            Integer percentil = funcional.getPercentis() != null
+                ? funcional.getPercentis().get(tipo.name())
+                : null;
+            if (valor == null && percentil == null) {
+                continue;
+            }
+            Double percentilNumerico = percentil != null ? percentil.doubleValue() : null;
+            testes.add(new LaudoPdfData.Teste(
+                tipo.getNome(),
+                numero(valor),
+                tipo.getUnidade(),
+                statusPercentil(percentilNumerico),
+                corPercentil(percentilNumerico),
+                percentil
+            ));
+        }
+        if (testes.isEmpty()) {
+            return null;
+        }
+        return new LaudoPdfData.Funcional(
+            LaudoService.mediaPercentis(funcional),
+            List.copyOf(testes)
+        );
+    }
+
+    private static Double valorTeste(MedicaoFuncionalDocument funcional, TesteFuncionalTipo tipo) {
+        return switch (tipo) {
+            case SENTAR_LEVANTAR_30S -> funcional.getSentarLevantar30s();
+            case FLEXAO_COTOVELO_30S -> funcional.getFlexaoCotovelo30s();
+            case MARCHA_ESTACIONARIA_2MIN -> funcional.getMarchaEstacionaria2Min();
+            case SENTAR_ALCANCAR_PES -> funcional.getSentarAlcancarPes();
+            case ALCANCAR_COSTAS -> funcional.getAlcancarCostas();
+            case LEVANTAR_CAMINHAR_2M5 -> funcional.getLevantarCaminhar25m();
+        };
+    }
+
+    private static String statusPercentil(Double percentil) {
+        if (percentil == null || percentil < 25) {
+            return "Abaixo da média";
+        }
+        if (percentil <= 75) {
+            return "Adequado para a idade";
+        }
+        return "Acima da média";
+    }
+
+    private static String corPercentil(Double percentil) {
+        if (percentil == null || percentil < 25) {
+            return ClassificacaoPalette.RISCO;
+        }
+        if (percentil <= 75) {
+            return ClassificacaoPalette.NEUTRO;
+        }
+        return ClassificacaoPalette.EXCELENTE;
+    }
+
+    private static String numero(Double valor) {
+        if (valor == null) {
+            return null;
+        }
+        if (Math.abs(valor - Math.rint(valor)) < 1e-9) {
+            return String.valueOf((long) Math.rint(valor));
+        }
+        return String.format(Locale.forLanguageTag("pt-BR"), "%.1f", valor);
     }
 
     private LaudoPdfData.Referencia referencia(Protocolo tipo,
@@ -249,6 +331,7 @@ public class LaudoVisualBuilder {
             case ESTEIRA_INCREMENTAL -> "laudo-esteira";
             case IMC -> "laudo-imc";
             case BIOIMPEDANCIA -> "laudo-bioimpedancia";
+            case AVALIACAO_FUNCIONAL_IDOSO -> "laudo-fullerton";
             default -> "laudo";
         };
     }

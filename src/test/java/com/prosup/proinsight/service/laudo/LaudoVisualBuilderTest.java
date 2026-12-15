@@ -10,6 +10,7 @@ import com.prosup.proinsight.domain.model.composite.Component;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoFuncionalDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
@@ -26,7 +27,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -267,6 +270,67 @@ class LaudoVisualBuilderTest {
         assertThat(visual.composicao().percentualMagra()).isCloseTo(71.5, within(0.1));
         assertThat(visual.composicao().percentualGorda()).isCloseTo(28.4, within(0.1));
         assertThat(visual.composicao().imc()).isCloseTo(25.05, within(0.01));
+    }
+
+    @Test
+    @DisplayName("monta visual Fullerton com template dedicado, testes e status por percentil")
+    void montaVisualFullerton() {
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setId("protocolo_avaliacao_funcional_idoso");
+        protocolo.setNome("Avaliação Funcional do Idoso (Fullerton)");
+        protocolo.setProtocolo(Protocolo.AVALIACAO_FUNCIONAL_IDOSO);
+        protocolo.setTabelaClassificacaoId(null);
+
+        MedicaoFuncionalDocument medicao = new MedicaoFuncionalDocument();
+        medicao.setSentarLevantar30s(18.0);
+        medicao.setFlexaoCotovelo30s(14.0);
+        medicao.setMarchaEstacionaria2Min(96.0);
+        medicao.setSentarAlcancarPes(-2.0);
+        medicao.setAlcancarCostas(3.0);
+        medicao.setLevantarCaminhar25m(6.4);
+        Map<String, Integer> percentis = new LinkedHashMap<>();
+        percentis.put("SENTAR_LEVANTAR_30S", 80);
+        percentis.put("FLEXAO_COTOVELO_30S", 62);
+        percentis.put("MARCHA_ESTACIONARIA_2MIN", 45);
+        percentis.put("SENTAR_ALCANCAR_PES", 20);
+        percentis.put("ALCANCAR_COSTAS", null);
+        percentis.put("LEVANTAR_CAMINHAR_2M5", 75);
+        medicao.setPercentis(percentis);
+
+        LaudoPdfData.Visual visual = builder.construir(
+            avaliacao(), cliente(), protocolo, medicao);
+
+        assertThat(visual.template()).isEqualTo("laudo-fullerton");
+        assertThat(visual.classificacaoLegivel()).isEqualTo("Adequado para a idade");
+        assertThat(visual.classificacaoCor()).isEqualTo(ClassificacaoPalette.NEUTRO);
+        assertThat(visual.referencia()).isNull();
+        assertThat(visual.reguaSvg()).isNull();
+        assertThat(visual.graficoFcSvg()).isNull();
+        assertThat(visual.composicao()).isNull();
+
+        assertThat(visual.funcional()).isNotNull();
+        assertThat(visual.funcional().percentilMedio()).isCloseTo(56.4, within(0.01));
+        assertThat(visual.funcional().testes()).hasSize(6);
+
+        assertThat(visual.funcional().testes().get(0).nome())
+            .isEqualTo("Sentar e levantar da cadeira em 30 segundos");
+        assertThat(visual.funcional().testes().get(0).valor()).isEqualTo("18");
+        assertThat(visual.funcional().testes().get(0).unidade()).isEqualTo("repetições");
+        assertThat(visual.funcional().testes().get(0).status()).isEqualTo("Acima da média");
+        assertThat(visual.funcional().testes().get(0).cor()).isEqualTo(ClassificacaoPalette.EXCELENTE);
+        assertThat(visual.funcional().testes().get(0).percentil()).isEqualTo(80);
+
+        assertThat(visual.funcional().testes().get(5).valor()).isEqualTo("6,4");
+        assertThat(visual.funcional().testes().get(5).status()).isEqualTo("Adequado para a idade");
+
+        assertThat(visual.funcional().testes())
+            .filteredOn(teste -> teste.nome().equals("Alcançar as costas"))
+            .singleElement()
+            .satisfies(teste -> {
+                assertThat(teste.status()).isEqualTo("Abaixo da média");
+                assertThat(teste.cor()).isEqualTo(ClassificacaoPalette.RISCO);
+                assertThat(teste.percentil()).isNull();
+            });
     }
 
     @Test

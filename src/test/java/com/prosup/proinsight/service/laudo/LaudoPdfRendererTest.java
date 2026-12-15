@@ -440,6 +440,91 @@ class LaudoPdfRendererTest {
         gravarAmostra("laudo-bioimpedancia", html, pdf);
     }
 
+    @Test
+    @DisplayName("renderiza o template Fullerton com desempenho por teste e sem regua")
+    void renderizaTemplateFullertonComTestes() throws Exception {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setTemplateMode("HTML");
+
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+
+        LaudoPdfData.Funcional funcional = new LaudoPdfData.Funcional(
+            56.4,
+            List.of(
+                new LaudoPdfData.Teste("Sentar e levantar da cadeira em 30 segundos", "18",
+                    "repetições", "Acima da média", ClassificacaoPalette.EXCELENTE, 80),
+                new LaudoPdfData.Teste("Flexão de cotovelo em 30 segundos", "14",
+                    "repetições", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 62),
+                new LaudoPdfData.Teste("Marcha estacionária de 2 minutos", "96",
+                    "passos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 45),
+                new LaudoPdfData.Teste("Sentar e alcançar os pés", "-2",
+                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, 20),
+                new LaudoPdfData.Teste("Alcançar as costas", "3",
+                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, null),
+                new LaudoPdfData.Teste("Levantar e caminhar 2,5 metros", "6,4",
+                    "segundos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 75)
+            )
+        );
+        LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
+            "laudo-fullerton",
+            "Masculino",
+            "68 anos",
+            "Adequado para a idade",
+            ClassificacaoPalette.NEUTRO,
+            null,
+            null,
+            null,
+            null,
+            funcional
+        );
+
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-fullerton",
+            "Maria Silva",
+            "20/05/1958",
+            "15/11/2026",
+            "Avaliação Funcional do Idoso (Fullerton)",
+            "Avaliação funcional do idoso",
+            "56,4",
+            "percentil médio",
+            "NORMAL",
+            List.of(),
+            "Bateria aplicada sem intercorrências",
+            "Carlos Avaliador",
+            "123456-G/SP",
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-fullerton"),
+            "https://app.proinsight.test/v/codigo-fullerton",
+            visual
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine.process("laudo-fullerton", context);
+
+        assertThat(html).contains("Bateria de Fullerton", "Desempenho por teste",
+                "Sentar e levantar da cadeira em 30 segundos", "Alcançar as costas",
+                "Acima da média", "Abaixo da média", "Percentil 80",
+                "Abaixo do percentil 5", "6,4", "percentil médio", "56,4")
+            .doesNotContain("Régua de referência", "Frequência cardíaca durante o teste");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(pdf).isNotEmpty();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(6_000);
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-fullerton", html, pdf);
+    }
+
     private static void gravarAmostra(String nome, String html, byte[] pdf) {
         String destino = System.getProperty("laudo.visual.output");
         if (destino == null || destino.isBlank()) {

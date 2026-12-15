@@ -8,6 +8,7 @@ import com.prosup.proinsight.domain.enums.Sexo;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoFuncionalDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoVo2MaxDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
@@ -24,7 +25,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -388,5 +391,84 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         assertThat(verificacao.unidade()).isEqualTo("mL/kg/min");
         assertThat(verificacao.valor()).isEqualTo(42.5);
         assertThat(verificacao.classificacao()).isEqualTo("BOM");
+    }
+
+    @Test
+    @DisplayName("emite PDF do laudo funcional Fullerton com template dedicado e percentil medio")
+    void deveEmitirLaudoFullertonComTemplateDedicado() {
+        String academiaId = "academia-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("Avaliador Fullerton " + suffix);
+        avaliador.setEmail("avaliador-fullerton-" + suffix + "@proinsight.test");
+        avaliador.setPassword("{noop}segredo");
+        avaliador.setCref("CREF-" + suffix);
+        avaliador = userRepository.save(avaliador);
+        avaliadorId = avaliador.getId();
+
+        ClienteDocument cliente = new ClienteDocument();
+        cliente.setFullName("Maria Fullerton");
+        cliente.setEmail("maria-fullerton-" + suffix + "@proinsight.test");
+        cliente.setDataNascimento(LocalDate.of(1958, 5, 20));
+        cliente.setSexo(Sexo.FEMININO);
+        cliente.setAcademiaId(academiaId);
+        cliente.setAvaliadorId(avaliador.getId());
+        cliente = clienteRepository.save(cliente);
+        clienteId = cliente.getId();
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setNome("Avaliação Funcional do Idoso (Fullerton)");
+        protocolo.setCategoria("funcional");
+        protocolo.setProtocolo(Protocolo.AVALIACAO_FUNCIONAL_IDOSO);
+        protocolo.setStrategyKey("avaliacao_funcional_idoso");
+        protocolo = protocoloRepository.save(protocolo);
+        protocoloId = protocolo.getId();
+
+        MedicaoFuncionalDocument medicao = new MedicaoFuncionalDocument();
+        medicao.setMedidoEm(Instant.parse("2026-11-22T09:00:00Z"));
+        medicao.setSentarLevantar30s(15.0);
+        medicao.setFlexaoCotovelo30s(12.0);
+        medicao.setMarchaEstacionaria2Min(90.0);
+        medicao.setSentarAlcancarPes(-1.0);
+        medicao.setAlcancarCostas(2.0);
+        medicao.setLevantarCaminhar25m(6.8);
+        Map<String, Integer> percentis = new LinkedHashMap<>();
+        percentis.put("SENTAR_LEVANTAR_30S", 80);
+        percentis.put("FLEXAO_COTOVELO_30S", 62);
+        percentis.put("MARCHA_ESTACIONARIA_2MIN", 45);
+        percentis.put("SENTAR_ALCANCAR_PES", 20);
+        percentis.put("ALCANCAR_COSTAS", null);
+        percentis.put("LEVANTAR_CAMINHAR_2M5", 75);
+        medicao.setPercentis(percentis);
+        medicao.setObservacoes("Bateria aplicada sem intercorrencias");
+
+        AvaliacaoFisicaDocument avaliacao = new AvaliacaoFisicaDocument();
+        avaliacao.setClienteId(cliente.getId());
+        avaliacao.setAvaliadorId(avaliador.getId());
+        avaliacao.setProtocoloId(protocolo.getId());
+        avaliacao.setAcademiaId(academiaId);
+        avaliacao.setMedicoes(List.of(medicao));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+        avaliacaoId = avaliacao.getId();
+        avaliacao.setCreatedAt(Instant.parse("2026-11-22T09:00:00Z"));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+
+        TenantContext.setAcademiaId(academiaId);
+
+        byte[] pdf = laudoService.gerarPdf(avaliacaoId);
+
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        assertThat(pdf.length).isGreaterThan(4_000);
+
+        AvaliacaoFisicaDocument emitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(emitida.getVerificationCode()).isNotBlank();
+
+        LaudoVerificacaoResponse verificacao = laudoService.verificar(emitida.getVerificationCode());
+        assertThat(verificacao.integro()).isTrue();
+        assertThat(verificacao.tipo()).isEqualTo("Avaliacao funcional do idoso");
+        assertThat(verificacao.unidade()).isEqualTo("percentil médio");
+        assertThat(verificacao.valor()).isEqualTo(56.4);
+        assertThat(verificacao.classificacao()).isEqualTo("NORMAL");
     }
 }
