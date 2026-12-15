@@ -1,6 +1,7 @@
 package com.prosup.proinsight.service.laudo;
 
 import com.prosup.proinsight.api.dto.response.LaudoPdfData;
+import com.prosup.proinsight.domain.enums.Sexo;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -373,6 +374,7 @@ class LaudoPdfRendererTest {
         LaudoPdfData.Composicao composicao = new LaudoPdfData.Composicao(
             72.4, 170, 25.1, 16.0, 71.5, 28.5, 51.8, 20.6, 55.0, 8.0, 1600.0, 32
         );
+        SilhouetteRenderer silhouettes = new SilhouetteRenderer();
         LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
             "laudo-bioimpedancia",
             "Masculino",
@@ -382,7 +384,12 @@ class LaudoPdfRendererTest {
             referencia,
             charts.regua(referencia),
             null,
-            composicao
+            composicao,
+            null,
+            new LaudoPdfData.Silhueta(
+                silhouettes.frente(Sexo.MASCULINO),
+                silhouettes.costas(Sexo.MASCULINO)
+            )
         );
 
         LaudoPdfData dados = new LaudoPdfData(
@@ -423,12 +430,15 @@ class LaudoPdfRendererTest {
 
         assertThat(html).contains("Bioimpedância elétrica", "Gordura corporal", "Massa magra",
                 "Massa gorda", "IMC calculado", "Distribuição da massa corporal",
+                "Mapeamento corporal", "Vista frontal", "Vista dorsal",
+                "aria-label=\"Silhueta frontal\"", "aria-label=\"Silhueta dorsal\"",
                 "Régua normativa", "<svg", "viewBox=\"0 0 1000 112\"",
                 "Parâmetros adicionais medidos", "Gordura visceral", "Taxa metabólica basal",
                 "Bioimpedância")
             .doesNotContain("Frequência cardíaca durante o teste");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
+        gravarAmostra("laudo-bioimpedancia", html, pdf);
 
         assertThat(pdf).isNotEmpty();
         assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
@@ -436,8 +446,6 @@ class LaudoPdfRendererTest {
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
         }
-
-        gravarAmostra("laudo-bioimpedancia", html, pdf);
     }
 
     @Test

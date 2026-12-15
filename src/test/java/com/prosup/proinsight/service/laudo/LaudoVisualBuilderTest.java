@@ -57,7 +57,8 @@ class LaudoVisualBuilderTest {
             tabelaRepository,
             tabelaMapper,
             referenciaService,
-            new SvgChartRenderer()
+            new SvgChartRenderer(),
+            new SilhouetteRenderer()
         );
     }
 
@@ -152,6 +153,7 @@ class LaudoVisualBuilderTest {
         assertThat(visual.reguaSvg()).contains("<svg");
         assertThat(visual.graficoFcSvg()).contains("<svg");
         assertThat(visual.composicao()).isNull();
+        assertThat(visual.silhueta()).isNull();
         assertThat(visual.referencia().unidade()).isEqualTo("mL/kg/min");
         assertThat(visual.referencia().marcador()).isEqualTo(42.5);
         assertThat(visual.referencia().contexto()).contains("ACSM/AHA", "Masculino", "30 a 39");
@@ -270,6 +272,9 @@ class LaudoVisualBuilderTest {
         assertThat(visual.composicao().percentualMagra()).isCloseTo(71.5, within(0.1));
         assertThat(visual.composicao().percentualGorda()).isCloseTo(28.4, within(0.1));
         assertThat(visual.composicao().imc()).isCloseTo(25.05, within(0.01));
+        assertThat(visual.silhueta()).isNotNull();
+        assertThat(visual.silhueta().frenteSvg()).contains("<svg", "Silhueta frontal");
+        assertThat(visual.silhueta().costasSvg()).contains("<svg", "Silhueta dorsal");
     }
 
     @Test
@@ -307,6 +312,7 @@ class LaudoVisualBuilderTest {
         assertThat(visual.reguaSvg()).isNull();
         assertThat(visual.graficoFcSvg()).isNull();
         assertThat(visual.composicao()).isNull();
+        assertThat(visual.silhueta()).isNull();
 
         assertThat(visual.funcional()).isNotNull();
         assertThat(visual.funcional().percentilMedio()).isCloseTo(56.4, within(0.01));
@@ -388,3 +394,4 @@ class LaudoVisualBuilderTest {
         return medicao;
     }
 }
+

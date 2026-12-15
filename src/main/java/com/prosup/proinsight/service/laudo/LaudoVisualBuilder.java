@@ -43,15 +43,18 @@ public class LaudoVisualBuilder {
     private final TabelaClassificacaoMapper tabelaMapper;
     private final ReferenciaClassificacaoService referenciaService;
     private final SvgChartRenderer charts;
+    private final SilhouetteRenderer silhouettes;
 
     public LaudoVisualBuilder(TabelaClassificacaoRepository tabelaRepository,
                               TabelaClassificacaoMapper tabelaMapper,
                               ReferenciaClassificacaoService referenciaService,
-                              SvgChartRenderer charts) {
+                              SvgChartRenderer charts,
+                              SilhouetteRenderer silhouettes) {
         this.tabelaRepository = tabelaRepository;
         this.tabelaMapper = tabelaMapper;
         this.referenciaService = referenciaService;
         this.charts = charts;
+        this.silhouettes = silhouettes;
     }
 
     public LaudoPdfData.Visual construir(AvaliacaoFisicaDocument avaliacao,
@@ -106,7 +109,21 @@ public class LaudoVisualBuilder {
             reguaSvg,
             graficoFcSvg,
             composicao(medicao),
-            funcional
+            funcional,
+            silhueta(medicao, cliente)
+        );
+    }
+
+    private LaudoPdfData.Silhueta silhueta(MedicaoDocument medicao, ClienteDocument cliente) {
+        if (!(medicao instanceof MedicaoBioimpedanciaDocument)) {
+            return null;
+        }
+        Sexo sexo = cliente != null && cliente.getSexo() == Sexo.FEMININO
+            ? Sexo.FEMININO
+            : Sexo.MASCULINO;
+        return new LaudoPdfData.Silhueta(
+            silhouettes.frente(sexo),
+            silhouettes.costas(sexo)
         );
     }
 

@@ -356,6 +356,39 @@
             margin-bottom: 6px;
             word-wrap: break-word;
         }
+        .comp-layout {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .comp-col {
+            width: 62%;
+            vertical-align: middle;
+        }
+        .morph-col {
+            width: 38%;
+            padding-left: 10px;
+            border-left: 1px solid #e2e8f0;
+            vertical-align: top;
+        }
+        .morph {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .morph td {
+            width: 50%;
+            padding: 0 4px;
+            text-align: center;
+            vertical-align: top;
+        }
+        .morph-label {
+            color: #64748b;
+            font-size: 6.2pt;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
         .verification {
             border: 1px solid #cbd5e1;
             border-radius: 3px;
@@ -495,35 +528,56 @@
      th:if="${laudo.visual != null and laudo.visual.composicao != null
               and laudo.visual.composicao.percentualMagra != null
               and laudo.visual.composicao.percentualGorda != null}">
-    <div class="section-title">Distribuição da massa corporal</div>
-    <table class="comp-bar">
+    <table class="comp-layout">
         <tr>
-            <td class="composicao"
-                th:style="|width:${#numbers.formatDecimal(laudo.visual.composicao.percentualMagra, 1, 0, 'POINT')}%|"></td>
-            <td class="gordura"
-                th:style="|width:${#numbers.formatDecimal(laudo.visual.composicao.percentualGorda, 1, 0, 'POINT')}%|"></td>
-        </tr>
-    </table>
-    <table class="comp-legend">
-        <tr>
-            <td>
-                <span class="swatch" style="background: #10b981;"></span>
-                Massa magra
-                <span th:if="${laudo.visual.composicao.percentualMagra != null}"
-                      th:text="|· ${#numbers.formatDecimal(laudo.visual.composicao.percentualMagra, 1, 1)}%|"></span>
+            <td class="comp-col">
+                <div class="section-title">Distribuição da massa corporal</div>
+                <table class="comp-bar">
+                    <tr>
+                        <td class="composicao"
+                            th:style="|width:${#numbers.formatDecimal(laudo.visual.composicao.percentualMagra, 1, 0, 'POINT')}%|"></td>
+                        <td class="gordura"
+                            th:style="|width:${#numbers.formatDecimal(laudo.visual.composicao.percentualGorda, 1, 0, 'POINT')}%|"></td>
+                    </tr>
+                </table>
+                <table class="comp-legend">
+                    <tr>
+                        <td>
+                            <span class="swatch" style="background: #10b981;"></span>
+                            Massa magra
+                            <span th:if="${laudo.visual.composicao.percentualMagra != null}"
+                                  th:text="|· ${#numbers.formatDecimal(laudo.visual.composicao.percentualMagra, 1, 1)}%|"></span>
+                        </td>
+                        <td class="valor"
+                            th:if="${laudo.visual.composicao.massaMagraKg != null}"
+                            th:text="|${#numbers.formatDecimal(laudo.visual.composicao.massaMagraKg, 1, 1)} kg|"></td>
+                        <td>
+                            <span class="swatch" style="background: #f59e0b;"></span>
+                            Massa gorda
+                            <span th:if="${laudo.visual.composicao.percentualGorda != null}"
+                                  th:text="|· ${#numbers.formatDecimal(laudo.visual.composicao.percentualGorda, 1, 1)}%|"></span>
+                        </td>
+                        <td class="valor"
+                            th:if="${laudo.visual.composicao.massaGordaKg != null}"
+                            th:text="|${#numbers.formatDecimal(laudo.visual.composicao.massaGordaKg, 1, 1)} kg|"></td>
+                    </tr>
+                </table>
             </td>
-            <td class="valor"
-                th:if="${laudo.visual.composicao.massaMagraKg != null}"
-                th:text="|${#numbers.formatDecimal(laudo.visual.composicao.massaMagraKg, 1, 1)} kg|"></td>
-            <td>
-                <span class="swatch" style="background: #f59e0b;"></span>
-                Massa gorda
-                <span th:if="${laudo.visual.composicao.percentualGorda != null}"
-                      th:text="|· ${#numbers.formatDecimal(laudo.visual.composicao.percentualGorda, 1, 1)}%|"></span>
+            <td class="morph-col" th:if="${laudo.visual.silhueta != null}">
+                <div class="section-title">Mapeamento corporal</div>
+                <table class="morph">
+                    <tr>
+                        <td>
+                            <div th:utext="${laudo.visual.silhueta.frenteSvg}">-</div>
+                            <div class="morph-label">Vista frontal</div>
+                        </td>
+                        <td>
+                            <div th:utext="${laudo.visual.silhueta.costasSvg}">-</div>
+                            <div class="morph-label">Vista dorsal</div>
+                        </td>
+                    </tr>
+                </table>
             </td>
-            <td class="valor"
-                th:if="${laudo.visual.composicao.massaGordaKg != null}"
-                th:text="|${#numbers.formatDecimal(laudo.visual.composicao.massaGordaKg, 1, 1)} kg|"></td>
         </tr>
     </table>
 </div>
