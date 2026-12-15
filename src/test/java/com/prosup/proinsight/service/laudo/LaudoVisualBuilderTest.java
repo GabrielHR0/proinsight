@@ -98,6 +98,68 @@ class LaudoVisualBuilderTest {
     }
 
     @Test
+    @DisplayName("monta visual de esteira incremental com template dedicado, regua VO2 e curva de FC")
+    void montaVisualEsteiraIncremental() {
+        TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();
+        documento.setId("classificacao_esteira_incremental");
+        TabelaClassificacao tabela = new TabelaClassificacao(
+            "classificacao_esteira_incremental", "Esteira incremental", mock(Component.class));
+
+        when(tabelaRepository.findById("classificacao_esteira_incremental")).thenReturn(Optional.of(documento));
+        when(tabelaMapper.toDomain(documento)).thenReturn(tabela);
+        when(referenciaService.extrair(eq(tabela.getRaiz()), eq(Sexo.MASCULINO), any()))
+            .thenReturn(new ReferenciaClassificacaoResponse(
+                "MASCULINO", 30, 39, List.of(
+                    new NivelReferenciaResponse("MUITO_RUIM", "Muito ruim", null, 31.0, "<", "<="),
+                    new NivelReferenciaResponse("RUIM", "Ruim", 31.0, 35.0, ">=", "<"),
+                    new NivelReferenciaResponse("MÉDIO", "Médio", 35.0, 40.0, ">=", "<"),
+                    new NivelReferenciaResponse("BOM", "Bom", 40.0, 44.0, ">=", "<"),
+                    new NivelReferenciaResponse("EXCELENTE", "Excelente", 44.0, null, ">=", null)
+                )
+            ));
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setId("protocolo_vo2max_esteira_incremental");
+        protocolo.setNome("Esteira Incremental");
+        protocolo.setProtocolo(Protocolo.ESTEIRA_INCREMENTAL);
+        protocolo.setTabelaClassificacaoId("classificacao_esteira_incremental");
+
+        MedicaoVo2MaxDocument medicao = new MedicaoVo2MaxDocument();
+        medicao.setProtocolo(Protocolo.ESTEIRA_INCREMENTAL);
+        medicao.setTempoSegundos(720);
+        medicao.setVelocidadeKmh(10.5);
+        medicao.setInclinacaoPercent(4.0);
+        medicao.setFrequenciaCardiacaBpm(176);
+        medicao.setVo2MaxCalculado(42.5);
+        medicao.setMetsCalculado(12.1);
+        medicao.setClassificacaoVo2("BOM");
+        medicao.setFrequenciasCardiacas(List.of(
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(0, 90),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(240, 132),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(480, 158),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(720, 176)
+        ));
+
+        LaudoPdfData.Visual visual = builder.construir(
+            avaliacao(), cliente(), protocolo, medicao);
+
+        assertThat(visual.template()).isEqualTo("laudo-esteira");
+        assertThat(visual.classificacaoLegivel()).isEqualTo("Bom");
+        assertThat(visual.classificacaoCor()).isEqualTo(ClassificacaoPalette.BOM);
+        assertThat(visual.reguaSvg()).contains("<svg");
+        assertThat(visual.graficoFcSvg()).contains("<svg");
+        assertThat(visual.composicao()).isNull();
+        assertThat(visual.referencia().unidade()).isEqualTo("mL/kg/min");
+        assertThat(visual.referencia().marcador()).isEqualTo(42.5);
+        assertThat(visual.referencia().contexto()).contains("ACSM/AHA", "Masculino", "30 a 39");
+        assertThat(visual.referencia().faixas())
+            .filteredOn(LaudoPdfData.Faixa::atual)
+            .singleElement()
+            .extracting(LaudoPdfData.Faixa::rotulo)
+            .isEqualTo("Bom");
+    }
+
+    @Test
     @DisplayName("monta visual IMC com template dedicado, regua OMS e primeira faixa aberta")
     void montaVisualImc() {
         TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();

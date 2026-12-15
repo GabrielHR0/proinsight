@@ -162,6 +162,100 @@ class LaudoPdfRendererTest {
     }
 
     @Test
+    @DisplayName("renderiza o template de esteira incremental com regua VO2 e curva de FC")
+    void renderizaTemplateEsteiraIncrementalComSvg() throws Exception {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setTemplateMode("HTML");
+
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+
+        SvgChartRenderer charts = new SvgChartRenderer();
+        LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
+            "Régua normativa — VO2 máx. (ACSM/AHA)",
+            "mL/kg/min",
+            "ACSM/AHA · Masculino · 36 anos · faixa 30 a 39 anos",
+            42.5,
+            0.0,
+            48.0,
+            List.of(
+                new LaudoPdfData.Faixa("Muito ruim", 0.0, 31.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Ruim", 31.0, 35.0, ClassificacaoPalette.RISCO, false),
+                new LaudoPdfData.Faixa("Médio", 35.0, 40.0, ClassificacaoPalette.ATENCAO, false),
+                new LaudoPdfData.Faixa("Bom", 40.0, 44.0, ClassificacaoPalette.BOM, true),
+                new LaudoPdfData.Faixa("Excelente", 44.0, 48.0, ClassificacaoPalette.EXCELENTE, false)
+            )
+        );
+        LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
+            "laudo-esteira",
+            "Masculino",
+            "36 anos",
+            "Bom",
+            ClassificacaoPalette.BOM,
+            referencia,
+            charts.regua(referencia),
+            charts.linhaFc(List.of(
+                new SvgChartRenderer.Ponto(0, 90),
+                new SvgChartRenderer.Ponto(240, 132),
+                new SvgChartRenderer.Ponto(480, 158),
+                new SvgChartRenderer.Ponto(720, 176)
+            ))
+        );
+
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-esteira",
+            "Joao Esteira",
+            "20/05/1990",
+            "15/11/2026",
+            "Esteira Incremental",
+            "Avaliacao cardiorrespiratoria",
+            "42,5",
+            "mL/kg/min",
+            "BOM",
+            List.of(
+                new LaudoPdfData.Medida("VO2 maximo", "42,5 mL/kg/min"),
+                new LaudoPdfData.Medida("METs", "12,1"),
+                new LaudoPdfData.Medida("Tempo", "720 s"),
+                new LaudoPdfData.Medida("Velocidade final", "10,5 km/h"),
+                new LaudoPdfData.Medida("Inclinacao final", "4,0 %"),
+                new LaudoPdfData.Medida("Frequencia cardiaca final", "176 bpm"),
+                new LaudoPdfData.Medida("Peso", "68,4 kg")
+            ),
+            "Teste incremental em esteira",
+            "Carlos Avaliador",
+            "123456-G/SP",
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-esteira"),
+            "https://app.proinsight.test/v/codigo-esteira",
+            visual
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine.process("laudo-esteira", context);
+
+        assertThat(html).contains("Esteira incremental — VO2 máximo", "VO2 máximo estimado",
+            "Régua de referência", "Frequência cardíaca durante o teste incremental",
+            "Carga final e medidas registradas", "<svg",
+            "viewBox=\"0 0 1000 112\"", "viewBox=\"0 0 1000 310\"", "42,5");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(pdf).isNotEmpty();
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        assertThat(pdf.length).isGreaterThan(8_000);
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-esteira", html, pdf);
+    }
+
+    @Test
     @DisplayName("renderiza o template IMC com regua SVG e medidas antropometricas")
     void renderizaTemplateImcComSvg() throws Exception {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();

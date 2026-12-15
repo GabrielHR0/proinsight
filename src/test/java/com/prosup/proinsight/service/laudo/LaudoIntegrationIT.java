@@ -308,4 +308,85 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         assertThat(verificacao.unidade()).isEqualTo("%");
         assertThat(verificacao.valor()).isEqualTo(28.5);
     }
+
+    @Test
+    @DisplayName("emite PDF do laudo de esteira incremental com template dedicado e VO2 maximo")
+    void deveEmitirLaudoEsteiraIncrementalComTemplateDedicado() {
+        String academiaId = "academia-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+        UserDocument avaliador = new UserDocument();
+        avaliador.setUserName("Avaliador Esteira " + suffix);
+        avaliador.setEmail("avaliador-esteira-" + suffix + "@proinsight.test");
+        avaliador.setPassword("{noop}segredo");
+        avaliador.setCref("CREF-" + suffix);
+        avaliador = userRepository.save(avaliador);
+        avaliadorId = avaliador.getId();
+
+        ClienteDocument cliente = new ClienteDocument();
+        cliente.setFullName("Joao Esteira");
+        cliente.setEmail("joao-esteira-" + suffix + "@proinsight.test");
+        cliente.setDataNascimento(LocalDate.of(1990, 5, 20));
+        cliente.setSexo(Sexo.MASCULINO);
+        cliente.setAcademiaId(academiaId);
+        cliente.setAvaliadorId(avaliador.getId());
+        cliente = clienteRepository.save(cliente);
+        clienteId = cliente.getId();
+
+        ProtocoloAvaliacaoDocument protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setNome("Esteira Incremental");
+        protocolo.setCategoria("cardiorrespiratorio");
+        protocolo.setProtocolo(Protocolo.ESTEIRA_INCREMENTAL);
+        protocolo.setStrategyKey("vo2max_esteira_incremental");
+        protocolo.setTabelaClassificacaoId("classificacao_esteira_incremental");
+        protocolo = protocoloRepository.save(protocolo);
+        protocoloId = protocolo.getId();
+
+        MedicaoVo2MaxDocument medicao = new MedicaoVo2MaxDocument();
+        medicao.setMedidoEm(Instant.parse("2026-11-22T09:00:00Z"));
+        medicao.setProtocolo(Protocolo.ESTEIRA_INCREMENTAL);
+        medicao.setTempoSegundos(720);
+        medicao.setVelocidadeKmh(10.5);
+        medicao.setInclinacaoPercent(4.0);
+        medicao.setFrequenciaCardiacaBpm(176);
+        medicao.setPesoKg(68.4);
+        medicao.setVo2MaxCalculado(42.5);
+        medicao.setMetsCalculado(12.1);
+        medicao.setClassificacaoVo2("BOM");
+        medicao.setFrequenciasCardiacas(List.of(
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(0, 90),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(240, 132),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(480, 158),
+            new MedicaoVo2MaxDocument.MedicaoFrequenciaCardiacaDocument(720, 176)
+        ));
+        medicao.setObservacoes("Teste incremental em esteira");
+
+        AvaliacaoFisicaDocument avaliacao = new AvaliacaoFisicaDocument();
+        avaliacao.setClienteId(cliente.getId());
+        avaliacao.setAvaliadorId(avaliador.getId());
+        avaliacao.setProtocoloId(protocolo.getId());
+        avaliacao.setAcademiaId(academiaId);
+        avaliacao.setMedicoes(List.of(medicao));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+        avaliacaoId = avaliacao.getId();
+        avaliacao.setCreatedAt(Instant.parse("2026-11-22T09:00:00Z"));
+        avaliacao = avaliacaoRepository.save(avaliacao);
+
+        TenantContext.setAcademiaId(academiaId);
+
+        byte[] pdf = laudoService.gerarPdf(avaliacaoId);
+
+        assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+        assertThat(pdf.length).isGreaterThan(4_000);
+
+        AvaliacaoFisicaDocument emitida = avaliacaoRepository.findById(avaliacaoId).orElseThrow();
+        assertThat(emitida.getVerificationCode()).isNotBlank();
+
+        LaudoVerificacaoResponse verificacao = laudoService.verificar(emitida.getVerificationCode());
+        assertThat(verificacao.integro()).isTrue();
+        assertThat(verificacao.tipo()).isEqualTo("Avaliacao cardiorrespiratoria");
+        assertThat(verificacao.unidade()).isEqualTo("mL/kg/min");
+        assertThat(verificacao.valor()).isEqualTo(42.5);
+        assertThat(verificacao.classificacao()).isEqualTo("BOM");
+    }
 }

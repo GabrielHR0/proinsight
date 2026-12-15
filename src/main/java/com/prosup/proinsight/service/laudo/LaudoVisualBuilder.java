@@ -246,6 +246,7 @@ public class LaudoVisualBuilder {
         }
         return switch (tipo) {
             case COOPER -> "laudo-cooper";
+            case ESTEIRA_INCREMENTAL -> "laudo-esteira";
             case IMC -> "laudo-imc";
             case BIOIMPEDANCIA -> "laudo-bioimpedancia";
             default -> "laudo";
@@ -339,6 +340,9 @@ public class LaudoVisualBuilder {
         String contexto = String.join(" · ", partes);
         if (tipo == Protocolo.BIOIMPEDANCIA) {
             return contexto.isBlank() ? "Classificação ACSM" : "ACSM · " + contexto;
+        }
+        if (tipo == Protocolo.ESTEIRA_INCREMENTAL) {
+            return contexto.isBlank() ? "Classificação ACSM/AHA" : "ACSM/AHA · " + contexto;
         }
         return contexto;
     }
