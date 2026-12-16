@@ -211,6 +211,50 @@ class PlanPriceControllerTest {
     }
 
     @Test
+    @DisplayName("PUT /prices/{priceId} atualiza preço existente")
+    void deveAtualizarPreco() throws Exception {
+        PlanPriceDocument price = new PlanPriceDocument(
+                "price_pro_mensal", "personal_pro", "Pro Mensal", BillingCycle.MONTHLY, 8990L, List.of()
+        );
+        when(planPriceRepository.findById("price_pro_mensal")).thenReturn(Optional.of(price));
+        when(planPriceRepository.save(any(PlanPriceDocument.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PlanPriceRequest req = new PlanPriceRequest(
+                "personal_pro", "Pro Anual", BillingCycle.ANNUAL, 89900L,
+                null, "BRL", false, null, null, List.of());
+
+        mockMvc.perform(put("/prices/price_pro_mensal")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("price_pro_mensal"))
+                .andExpect(jsonPath("$.name").value("Pro Anual"))
+                .andExpect(jsonPath("$.billingCycle").value("ANNUAL"))
+                .andExpect(jsonPath("$.priceCents").value(89900))
+                .andExpect(jsonPath("$.active").value(false));
+
+        ArgumentCaptor<PlanPriceDocument> captor = ArgumentCaptor.forClass(PlanPriceDocument.class);
+        verify(planPriceRepository).save(captor.capture());
+        assertThat(captor.getValue().isActive()).isFalse();
+        assertThat(captor.getValue().getPriceCents()).isEqualTo(89900L);
+    }
+
+    @Test
+    @DisplayName("PUT /prices/{priceId} retorna 404 para preço inexistente")
+    void deveRetornar404AoAtualizarPrecoInexistente() throws Exception {
+        when(planPriceRepository.findById("inexistente")).thenReturn(Optional.empty());
+
+        PlanPriceRequest req = new PlanPriceRequest(
+                "personal_pro", "Pro Anual", BillingCycle.ANNUAL, 89900L,
+                null, "BRL", true, null, null, List.of());
+
+        mockMvc.perform(put("/prices/inexistente")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     @DisplayName("DELETE /prices/{priceId} inativa o preço")
     void deveInativarPreco() throws Exception {
         PlanPriceDocument price = new PlanPriceDocument(

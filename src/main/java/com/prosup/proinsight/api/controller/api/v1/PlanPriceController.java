@@ -120,6 +120,30 @@ public class PlanPriceController {
         return ResponseEntity.created(URI.create("/api/v1/prices/" + saved.getId())).body(saved);
     }
 
+    @PutMapping("/{priceId}")
+    @Audited
+    @PreAuthorize("hasAuthority('SUPER_ADMIN')")
+    public ResponseEntity<PlanPriceDocument> updatePrice(@PathVariable String priceId,
+                                                         @Valid @RequestBody PlanPriceRequest request) {
+        PlanPriceDocument existing = planPriceRepository.findById(priceId)
+                .orElseThrow(() -> new NoSuchElementException("Preço não encontrado: " + priceId));
+
+        existing.setPlanId(request.planId().trim());
+        existing.setName(request.name().trim());
+        existing.setBillingCycle(request.billingCycle());
+        existing.setPriceCents(request.priceCents());
+        existing.setCurrency(request.currency() != null && !request.currency().isBlank()
+                ? request.currency().trim() : existing.getCurrency());
+        if (request.active() != null) {
+            existing.setActive(request.active());
+        }
+        existing.setValidFrom(request.validFrom());
+        existing.setValidTo(request.validTo());
+        existing.setDiscountRules(request.discountRules());
+
+        return ResponseEntity.ok(planPriceRepository.save(existing));
+    }
+
     @DeleteMapping("/{priceId}")
     @Audited
     @PreAuthorize("hasAuthority('SUPER_ADMIN')")
