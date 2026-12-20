@@ -2,7 +2,11 @@ package com.prosup.proinsight.service.laudo;
 
 import com.prosup.proinsight.api.dto.response.LaudoPdfData;
 import com.prosup.proinsight.domain.enums.Sexo;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.thymeleaf.context.Context;
@@ -12,6 +16,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -19,17 +24,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class LaudoPdfRendererTest {
 
+    private static final List<LaudoPdfData.Medida> MEDIDAS_VO2 = List.of(
+        new LaudoPdfData.Medida("VO2 máximo", "42,4 mL/kg/min"),
+        new LaudoPdfData.Medida("METs", "12,1"),
+        new LaudoPdfData.Medida("Distância", "2.400 m"),
+        new LaudoPdfData.Medida("Tempo", "720 s"),
+        new LaudoPdfData.Medida("Velocidade final", "12,0 km/h"),
+        new LaudoPdfData.Medida("Inclinação final", "1,0 %"),
+        new LaudoPdfData.Medida("Frequência cardíaca final", "182 bpm"),
+        new LaudoPdfData.Medida("Peso", "72,4 kg")
+    );
+
     @Test
     @DisplayName("renderiza o template Thymeleaf do laudo em um PDF valido")
-    void renderizaTemplateEmPdf() {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+    void renderizaTemplateEmPdf() throws Exception {
+        SpringTemplateEngine templateEngine = templateEngine();
 
         LaudoPdfData dados = new LaudoPdfData(
             "codigo-teste",
@@ -59,25 +68,160 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo", context);
 
-        assertThat(html).contains("Maria Silva", "Bioimpedancia", "72,4 kg", "codigo-teste");
+        assertThat(html)
+            .contains(
+                "Maria Silva",
+                "Bioimpedancia",
+                "72,4 kg",
+                "codigo-teste",
+                "Laudo técnico",
+                "Laudo de avaliação física",
+                "Autenticidade do laudo",
+                "Documento digital",
+                "Documento gerado pelo ProInsight",
+                "Página 1 de 1",
+                "Código codigo-teste",
+                "class=\"doc-page\"",
+                "hero--solo",
+                "measures-ledger",
+                "notes-text"
+            )
+            .doesNotContain("@import", "fonts.googleapis");
+        assertThat(bodyOf(html)).doesNotContain(" th:");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
 
         assertThat(pdf).isNotEmpty();
         assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Documento gerado pelo ProInsight", "Página 1 de 1");
+        }
+
+        gravarAmostra("laudo", html, pdf);
+    }
+
+    @Test
+    @DisplayName("renderiza laudo generico completo com oito medidas em uma pagina A4")
+    void renderizaLaudoGenericoCompleto() throws Exception {
+        LaudoPdfData dados = laudoGenerico(
+            "João Pereira",
+            "Protocolo VO2máx Cooper",
+            "Avaliação realizada em jejum de 2 horas, com liberação médica prévia.",
+            "Bom",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-vo2"),
+            MEDIDAS_VO2
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo", context);
+
+        assertThat(html)
+            .contains(
+                "João Pereira",
+                "8 parâmetros registrados",
+                "Frequência cardíaca final",
+                "182 bpm",
+                "42,4",
+                "mL/kg/min",
+                "Bom",
+                "Avaliação realizada em jejum"
+            );
+        assertThat(bodyOf(html)).doesNotContain(" th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-generico", html, pdf);
+    }
+
+    @Test
+    @DisplayName("mantem laudo generico em uma pagina com nome, protocolo e observacoes longos")
+    void renderizaLaudoGenericoComCamposLongos() throws Exception {
+        String cliente = "Maria Aparecida de Oliveira Albuquerque dos Santos Nascimento e Silva";
+        String protocolo = "Protocolo de Avaliação Cardiorrespiratória Incremental com Análise Metabólica e Monitoramento de Frequência Cardíaca";
+        String observacoes = "Avaliação realizada em jejum de duas horas, com liberação médica prévia e monitoramento contínuo da frequência cardíaca. "
+            + "O avaliado relatou sono regular, não fez uso de medicamentos ou substâncias estimulantes e permaneceu em repouso por dez minutos antes do protocolo. "
+            + "A recuperação no primeiro minuto foi adequada, sem desconforto torácico, tontura ou claudicação. "
+            + "Recomenda-se reavaliação em doze semanas após o início do treinamento aeróbio supervisionado.";
+
+        LaudoPdfData dados = laudoGenerico(
+            cliente,
+            protocolo,
+            observacoes,
+            "Bom",
+            new QrCodeService().gerarDataUri("https://app.proinsight.test/v/codigo-vo2"),
+            MEDIDAS_VO2
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo", context);
+
+        assertThat(html).contains(cliente, protocolo, observacoes, "8 parâmetros registrados");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-generico-campos-longos", html, pdf);
+    }
+
+    @Test
+    @DisplayName("renderiza laudo generico sem classificacao, QR ou medidas registradas")
+    void renderizaLaudoGenericoSemClassificacaoQrEMedidas() throws Exception {
+        LaudoPdfData dados = laudoGenerico(
+            "Maria Silva",
+            "Protocolo sem referência",
+            null,
+            null,
+            null,
+            List.of()
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo", context);
+
+        assertThat(html)
+            .contains(
+                "Não informada",
+                "Classificação não informada",
+                "QR indisponível",
+                "Nenhum parâmetro registrado",
+                "Nenhuma medida registrada."
+            );
+        assertThat(bodyOf(html))
+            .doesNotContain("src=\"null\"", "notes-label", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-generico-sem-classificacao-qr", html, pdf);
     }
 
     @Test
     @DisplayName("renderiza o template Cooper com regua e grafico SVG inline")
     void renderizaTemplateCooperComSvg() throws Exception {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+        SpringTemplateEngine templateEngine = templateEngine();
 
         SvgChartRenderer charts = new SvgChartRenderer();
         LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
@@ -165,14 +309,7 @@ class LaudoPdfRendererTest {
     @Test
     @DisplayName("renderiza o template de esteira incremental com regua VO2 e curva de FC")
     void renderizaTemplateEsteiraIncrementalComSvg() throws Exception {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+        SpringTemplateEngine templateEngine = templateEngine();
 
         SvgChartRenderer charts = new SvgChartRenderer();
         LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
@@ -259,14 +396,7 @@ class LaudoPdfRendererTest {
     @Test
     @DisplayName("renderiza o template IMC com regua SVG e medidas antropometricas")
     void renderizaTemplateImcComSvg() throws Exception {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+        SpringTemplateEngine templateEngine = templateEngine();
 
         SvgChartRenderer charts = new SvgChartRenderer();
         LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
@@ -345,14 +475,7 @@ class LaudoPdfRendererTest {
     @Test
     @DisplayName("renderiza o template de bioimpedancia com composicao e regua ACSM")
     void renderizaTemplateBioimpedanciaComComposicao() throws Exception {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+        SpringTemplateEngine templateEngine = templateEngine();
 
         SvgChartRenderer charts = new SvgChartRenderer();
         LaudoPdfData.Referencia referencia = new LaudoPdfData.Referencia(
@@ -451,14 +574,7 @@ class LaudoPdfRendererTest {
     @Test
     @DisplayName("renderiza o template Fullerton com desempenho por teste e sem regua")
     void renderizaTemplateFullertonComTestes() throws Exception {
-        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
-        resolver.setPrefix("templates/");
-        resolver.setSuffix(".html");
-        resolver.setCharacterEncoding("UTF-8");
-        resolver.setTemplateMode("HTML");
-
-        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
-        templateEngine.setTemplateResolver(resolver);
+        SpringTemplateEngine templateEngine = templateEngine();
 
         LaudoPdfData.Funcional funcional = new LaudoPdfData.Funcional(
             56.4,
@@ -531,6 +647,66 @@ class LaudoPdfRendererTest {
         }
 
         gravarAmostra("laudo-fullerton", html, pdf);
+    }
+
+    private static String bodyOf(String html) {
+        int start = html.indexOf("<body>");
+        return start >= 0 ? html.substring(start) : html;
+    }
+
+    private static LaudoPdfData laudoGenerico(String cliente,
+                                              String protocolo,
+                                              String observacoes,
+                                              String classificacao,
+                                              String qrDataUri,
+                                              List<LaudoPdfData.Medida> medidas) {
+        String codigo = "codigo-vo2";
+        String url = "https://app.proinsight.test/v/" + codigo;
+        return new LaudoPdfData(
+            codigo,
+            cliente,
+            "12/03/1988",
+            "15/11/2026",
+            protocolo,
+            "Avaliação cardiorrespiratória",
+            "42,4",
+            "mL/kg/min",
+            classificacao,
+            medidas,
+            observacoes,
+            "Carlos Avaliador",
+            "123456-G/SP",
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            qrDataUri,
+            url,
+            null
+        );
+    }
+
+    private static SpringTemplateEngine templateEngine() {
+        ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
+        resolver.setPrefix("templates/");
+        resolver.setSuffix(".html");
+        resolver.setCharacterEncoding("UTF-8");
+        resolver.setTemplateMode("HTML");
+
+        SpringTemplateEngine templateEngine = new SpringTemplateEngine();
+        templateEngine.setTemplateResolver(resolver);
+        return templateEngine;
+    }
+
+    private static List<String> fontNames(PDDocument document) throws IOException {
+        List<String> names = new ArrayList<>();
+        for (PDPage page : document.getPages()) {
+            for (COSName fontName : page.getResources().getFontNames()) {
+                PDFont font = page.getResources().getFont(fontName);
+                if (font.getFontDescriptor() != null) {
+                    names.add(font.getFontDescriptor().getFontName());
+                }
+            }
+        }
+        return names;
     }
 
     private static void gravarAmostra(String nome, String html, byte[] pdf) {

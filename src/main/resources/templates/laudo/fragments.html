@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>Fragmentos do laudo</title>
+</head>
+<body>
+
+<style th:fragment="styles">
+@page {
+    size: A4;
+    margin: 12mm 14mm;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: #FFFFFF;
+    color: #0B1F1A;
+    font-family: 'Inter', Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    line-height: 1.4;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+.doc-page {
+    position: relative;
+    width: 182mm;
+    height: 273mm;
+}
+
+.doc-bottom {
+    bottom: 1mm;
+    left: 0;
+    position: absolute;
+    right: 0;
+}
+
+.doc-bottom .section {
+    margin-top: 0;
+}
+
+.doc-bottom .doc-footer {
+    margin-top: 5mm;
+    position: static;
+}
+
+.doc-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-top: 0.5pt solid #D5E1DC;
+    padding-top: 4pt;
+    color: #60736C;
+    font-size: 6.2pt;
+}
+
+.doc-footer table {
+    width: 100%;
+}
+
+.doc-footer td {
+    padding: 0;
+    vertical-align: bottom;
+}
+
+.doc-footer .page-number {
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.1pt;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.masthead-top {
+    width: 100%;
+    border-bottom: 0.75pt solid #0B1F1A;
+    margin-bottom: 6pt;
+}
+
+.masthead-top td {
+    padding: 0 0 5pt 0;
+    vertical-align: bottom;
+}
+
+.brand {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 12.5pt;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.brand-tag {
+    color: #60736C;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.1pt;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    margin-left: 7pt;
+    text-transform: uppercase;
+}
+
+.masthead-id {
+    color: #52665F;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.2pt;
+    line-height: 1.4;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.masthead-id strong {
+    color: #0B1F1A;
+    font-weight: 600;
+}
+
+.eyebrow {
+    color: #047857;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.6pt;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
+
+.doc-title {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 24pt;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.03;
+    margin: 2pt 0 0 0;
+}
+
+.meta-grid {
+    width: 100%;
+    border-top: 0.5pt solid #D5E1DC;
+    border-bottom: 0.75pt solid #0B1F1A;
+    margin-top: 7pt;
+    table-layout: fixed;
+}
+
+.meta-grid td {
+    vertical-align: top;
+    padding: 5pt 7pt 5pt 0;
+}
+
+.meta-grid tr + tr td {
+    border-top: 0.5pt solid #E1EAE6;
+    padding-top: 4.5pt;
+    padding-bottom: 6pt;
+}
+
+.meta-grid .meta-divided {
+    border-left: 0.5pt solid #D5E1DC;
+    padding-left: 9pt;
+}
+
+.meta-label {
+    color: #63766F;
+    font-size: 6.1pt;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.meta-value {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 8.6pt;
+    font-weight: 600;
+    line-height: 1.25;
+    margin-top: 2pt;
+    word-wrap: break-word;
+}
+
+.meta-value.client {
+    font-size: 9.4pt;
+}
+
+.hero {
+    width: 100%;
+    background: #052224;
+    margin-top: 7pt;
+    table-layout: fixed;
+    page-break-inside: avoid;
+}
+
+.hero td {
+    vertical-align: top;
+    padding: 8pt 10pt 8pt 10pt;
+    color: #FFFFFF;
+}
+
+.hero .hero-main {
+    width: 34%;
+    padding-left: 11pt;
+}
+
+.hero .hero-metric {
+    width: 20.5%;
+    border-left: 0.5pt solid #28473F;
+    padding-left: 11pt;
+}
+
+.hero .hero-metric.hero-metric-wide {
+    width: 25%;
+}
+
+.hero .hero-aside {
+    width: 38%;
+    border-left: 0.5pt solid #28473F;
+    padding-left: 14pt;
+}
+
+.hero-aside-value {
+    color: #FFFFFF;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 14.5pt;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    margin-top: 5pt;
+}
+
+.hero--solo td {
+    padding-bottom: 18pt;
+    padding-top: 18pt;
+}
+
+.hero--solo .hero-value {
+    font-size: 52pt;
+    margin-top: 8pt;
+}
+
+.hero--solo .hero-aside-value {
+    font-size: 17pt;
+    margin-top: 7pt;
+}
+
+.hero--solo .hero-sub {
+    font-size: 7pt;
+    margin-top: 7pt;
+}
+
+.hero .hero-head {
+    width: 100%;
+    table-layout: auto;
+}
+
+.hero .hero-head td {
+    padding: 0;
+    border: 0;
+    vertical-align: middle;
+}
+
+.hero-label {
+    color: #A8C1B9;
+    font-size: 6.1pt;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.hero-main .hero-label {
+    color: #6FE2C1;
+}
+
+.seal {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6pt;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.1;
+    padding: 2pt 5pt 1.5pt 5pt;
+    text-align: center;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.seal-positive {
+    background: #00D09E;
+    color: #052224;
+}
+
+.seal-attention {
+    background: #F2B84B;
+    color: #281A00;
+}
+
+.seal-risk {
+    background: #F08B80;
+    color: #290906;
+}
+
+.hero-seal-cell {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.hero-value {
+    color: #FFFFFF;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 37pt;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 0.95;
+    margin-top: 5pt;
+}
+
+.hero-unit {
+    color: #6FE2C1;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    font-weight: 600;
+    letter-spacing: 0;
+    margin-left: 2pt;
+}
+
+.hero-sub {
+    color: #9CB7AF;
+    font-size: 6.7pt;
+    line-height: 1.3;
+    margin-top: 5pt;
+}
+
+.metric-value {
+    color: #FFFFFF;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 14.5pt;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    margin-top: 5pt;
+    white-space: nowrap;
+}
+
+.metric-unit {
+    color: #A8C1B9;
+    font-size: 8pt;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-left: 1pt;
+}
+
+.metric-detail {
+    color: #9CB7AF;
+    font-size: 6.3pt;
+    line-height: 1.25;
+    margin-top: 4pt;
+}
+
+.section {
+    margin-top: 8pt;
+    page-break-inside: avoid;
+}
+
+.section-head {
+    width: 100%;
+    border-bottom: 0.75pt solid #0B1F1A;
+    table-layout: auto;
+}
+
+.section-head td {
+    padding: 0 0 3pt 0;
+    vertical-align: bottom;
+}
+
+.section-title {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7.9pt;
+    font-weight: 700;
+    letter-spacing: 0.055em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.section-context {
+    color: #657A72;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6pt;
+    line-height: 1.2;
+    padding-left: 8pt;
+    text-align: right;
+}
+
+.section-body {
+    padding-top: 5pt;
+}
+
+.comp-bar {
+    width: 100%;
+    height: 8pt;
+    table-layout: fixed;
+}
+
+.comp-bar td {
+    height: 8pt;
+    font-size: 1pt;
+    line-height: 1pt;
+    padding: 0;
+}
+
+.comp-lean {
+    background: #047857;
+    border-right: 1.5pt solid #FFFFFF;
+}
+
+.comp-fat {
+    background: #C58A2D;
+}
+
+.comp-legend {
+    width: 100%;
+    margin-top: 4pt;
+}
+
+.comp-legend td {
+    color: #52665F;
+    font-size: 6.8pt;
+    line-height: 1.2;
+    padding: 0;
+    vertical-align: middle;
+}
+
+.comp-legend .swatch {
+    display: inline-block;
+    height: 4.5pt;
+    margin-right: 4pt;
+    vertical-align: -0.5pt;
+    width: 4.5pt;
+}
+
+.comp-legend .value {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7.3pt;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.gauge-wrap {
+    padding-top: 14pt;
+    position: relative;
+}
+
+.gauge {
+    width: 100%;
+    table-layout: fixed;
+    height: 13pt;
+}
+
+.gauge td {
+    border-right: 0.75pt solid #FFFFFF;
+    color: #3A4F48;
+    font-size: 6.2pt;
+    font-weight: 600;
+    height: 13pt;
+    line-height: 13pt;
+    overflow: hidden;
+    padding: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.gauge td.gauge-last {
+    border-right: 0;
+}
+
+.gauge td.gauge-current {
+    background: #052224;
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.gauge td.gauge-idle {
+    background: #EAF1EE;
+}
+
+.gauge-pointer {
+    margin-left: -13pt;
+    position: absolute;
+    text-align: center;
+    top: 0;
+    width: 26pt;
+}
+
+.gauge-pointer-value {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 8.1pt;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.gauge-pointer-pin {
+    border-left: 3.5pt solid #FFFFFF;
+    border-right: 3.5pt solid #FFFFFF;
+    border-top: 5pt solid #0B1F1A;
+    height: 0;
+    margin: 2pt auto 0 auto;
+    width: 0;
+}
+
+.gauge-legend {
+    width: 100%;
+    margin-top: 6pt;
+    table-layout: fixed;
+}
+
+.gauge-legend td {
+    padding: 0 6pt 0 0;
+    vertical-align: top;
+}
+
+.gauge-legend .swatch {
+    display: inline-block;
+    height: 4.5pt;
+    margin-right: 3.5pt;
+    vertical-align: -0.5pt;
+    width: 4.5pt;
+}
+
+.legend-label {
+    color: #344A43;
+    font-size: 6.3pt;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.legend-range {
+    color: #6A7E77;
+    display: block;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6pt;
+    line-height: 1.35;
+    margin-top: 1pt;
+    padding-left: 8pt;
+    white-space: nowrap;
+}
+
+.gauge-legend .current .legend-label {
+    color: #0B1F1A;
+    font-weight: 700;
+}
+
+.gauge-legend .current .legend-range {
+    color: #0B1F1A;
+    font-weight: 600;
+}
+
+.split {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.split td {
+    vertical-align: top;
+}
+
+.split-left {
+    padding-right: 11pt;
+}
+
+.split-right {
+    border-left: 0.5pt solid #D5E1DC;
+    padding-left: 11pt;
+}
+
+.col-head {
+    width: 100%;
+    border-bottom: 0.75pt solid #0B1F1A;
+    margin-bottom: 5pt;
+    table-layout: auto;
+}
+
+.col-head td {
+    padding: 0 0 3pt 0;
+    vertical-align: bottom;
+}
+
+.col-head .section-title {
+    font-size: 7.5pt;
+}
+
+.measures {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.measures th {
+    border-bottom: 0.5pt solid #D5E1DC;
+    color: #63766F;
+    font-size: 5.9pt;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    padding: 0 0 2.5pt 0;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.measures th.num {
+    text-align: right;
+}
+
+.measures td {
+    border-bottom: 0.5pt solid #E1EAE6;
+    color: #364B44;
+    font-size: 7.4pt;
+    line-height: 1.2;
+    padding: 3.1pt 0;
+    vertical-align: middle;
+}
+
+.measures td.value {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7.5pt;
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.measures tr.last td {
+    border-bottom: 0;
+}
+
+.measures-ledger th {
+    font-size: 6.1pt;
+    padding-bottom: 4pt;
+}
+
+.measures-ledger td {
+    font-size: 8.2pt;
+    padding: 12pt 0;
+}
+
+.measures-ledger td.value {
+    font-size: 8.7pt;
+}
+
+.reading {
+    background: #F2F7F5;
+    border-top: 1pt solid #0B1F1A;
+    padding: 7pt 9pt 8pt 9pt;
+}
+
+.reading-label {
+    color: #63766F;
+    font-size: 5.9pt;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.reading-name {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 12.5pt;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-top: 2.5pt;
+}
+
+.reading-range {
+    color: #52665F;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.1pt;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-left: 5pt;
+    white-space: nowrap;
+}
+
+.formula {
+    border-top: 0.5pt solid #D5E1DC;
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7.3pt;
+    font-weight: 600;
+    line-height: 1.35;
+    margin-top: 7pt;
+    padding-top: 6pt;
+}
+
+.panel-text {
+    color: #3A4F48;
+    font-size: 7pt;
+    line-height: 1.48;
+    margin: 4pt 0 0 0;
+    text-align: justify;
+}
+
+.facts {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.facts td {
+    border-left: 0.5pt solid #D5E1DC;
+    padding: 1pt 7pt 1pt 9pt;
+    vertical-align: top;
+}
+
+.facts td.fact-first {
+    border-left: 0;
+    padding-left: 0;
+}
+
+.fact-label {
+    color: #63766F;
+    font-size: 6pt;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+}
+
+.fact-value {
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    margin-top: 3pt;
+    white-space: nowrap;
+}
+
+.fact-detail {
+    color: #657A72;
+    font-size: 6pt;
+    line-height: 1.3;
+    margin-top: 3pt;
+}
+
+.morph {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.morph td {
+    padding: 0;
+    text-align: center;
+    vertical-align: top;
+    width: 50%;
+}
+
+.morph svg {
+    display: inline-block;
+}
+
+.morph-label {
+    color: #63766F;
+    font-size: 5.9pt;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    line-height: 1.2;
+    margin-top: 2pt;
+    text-transform: uppercase;
+}
+
+.notes {
+    width: 100%;
+    border-top: 0.5pt solid #D5E1DC;
+    border-bottom: 0.5pt solid #D5E1DC;
+    margin-top: 9pt;
+    padding: 4.5pt 0;
+    table-layout: auto;
+}
+
+.notes td {
+    padding: 0;
+    vertical-align: middle;
+}
+
+.notes-label {
+    color: #047857;
+    width: 62pt;
+    font-family: 'Inter', Helvetica, Arial, sans-serif;
+    font-size: 5.9pt;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    padding-right: 10pt;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.notes-text {
+    color: #3A4F48;
+    font-size: 7pt;
+    line-height: 1.35;
+}
+
+.auth {
+    width: 100%;
+    margin-top: 5pt;
+    table-layout: fixed;
+}
+
+.auth td {
+    padding: 0;
+    vertical-align: top;
+}
+
+.auth-qr {
+    width: 58px;
+    padding-right: 10pt;
+}
+
+.auth-qr img {
+    display: block;
+    height: 58px;
+    width: 58px;
+}
+
+.auth-qr-empty {
+    border: 0.5pt solid #D5E1DC;
+    color: #657A72;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 5.6pt;
+    height: 58px;
+    line-height: 1.25;
+    padding: 5pt 4pt;
+    text-align: center;
+    width: 58px;
+}
+
+.auth-code {
+    color: #0B1F1A;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 8pt;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.auth-url {
+    color: #047857;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 6.5pt;
+    line-height: 1.35;
+    margin-top: 2pt;
+    word-wrap: break-word;
+}
+
+.auth-meta {
+    color: #657A72;
+    font-size: 6.1pt;
+    line-height: 1.4;
+    margin-top: 4pt;
+    word-wrap: break-word;
+}
+
+.auth-note {
+    border-left: 0.5pt solid #D5E1DC;
+    color: #657A72;
+    font-size: 6.5pt;
+    line-height: 1.45;
+    padding-left: 11pt;
+}
+
+.auth-note strong {
+    color: #0B1F1A;
+    display: block;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 2pt;
+    text-transform: uppercase;
+}
+
+.avoid {
+    page-break-inside: avoid;
+}
+</style>
+
+<table th:fragment="masthead(laudo)" class="masthead-top">
+    <tr>
+        <td>
+            <span class="brand">ProInsight</span>
+            <span class="brand-tag">Laudo técnico</span>
+        </td>
+        <td class="masthead-id">
+            Nº <strong th:text="${!#strings.isEmpty(laudo.codigo) ? laudo.codigo : '-'}">-</strong>
+            · Emitido em <span th:text="${!#strings.isEmpty(laudo.emitidoEm) ? laudo.emitidoEm : '-'}">-</span>
+        </td>
+    </tr>
+</table>
+
+<div th:fragment="authenticity(laudo)" class="section avoid">
+    <table class="section-head">
+        <tr>
+            <td class="section-title">Autenticidade do laudo</td>
+            <td class="section-context">Verificação pública</td>
+        </tr>
+    </table>
+    <table class="auth">
+        <colgroup>
+            <col style="width: 68px;" />
+            <col style="width: 48%;" />
+            <col style="width: 40%;" />
+        </colgroup>
+        <tr>
+            <td class="auth-qr">
+                <img th:if="${!#strings.isEmpty(laudo.qrDataUri)}" th:src="${laudo.qrDataUri}"
+                     width="58" height="58" alt="QR code de verificação" />
+                <div th:if="${#strings.isEmpty(laudo.qrDataUri)}" class="auth-qr-empty">QR indisponível</div>
+            </td>
+            <td>
+                <div class="auth-code" th:text="|Código ${!#strings.isEmpty(laudo.codigo) ? laudo.codigo : '-'}|">Código -</div>
+                <div class="auth-url" th:text="${!#strings.isEmpty(laudo.verificationUrl) ? laudo.verificationUrl : '-'}">-</div>
+                <div class="auth-meta">
+                    Assinatura: <span th:text="${!#strings.isEmpty(laudo.assinatura) ? laudo.assinatura : '-'}">-</span><br />
+                    Emitido em: <span th:text="${!#strings.isEmpty(laudo.emitidoEm) ? laudo.emitidoEm : '-'}">-</span>
+                </div>
+            </td>
+            <td class="auth-note">
+                <strong>Documento digital</strong>
+                A autenticidade pode ser conferida pelo QR code ou pelo endereço ao lado.
+            </td>
+        </tr>
+    </table>
+</div>
+
+<div th:fragment="footer" class="doc-footer">
+    <table>
+        <tr>
+            <td>Documento gerado pelo ProInsight · Laudo técnico emitido eletronicamente.</td>
+            <td class="page-number">Página 1 de 1</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

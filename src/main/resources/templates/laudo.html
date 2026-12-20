@@ -1,270 +1,119 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
 <head>
     <meta charset="UTF-8" />
-    <title>Laudo de Avaliacao Fisica</title>
-    <style>
-        @page {
-            size: A4;
-            margin: 14mm 14mm 16mm 14mm;
-        }
-        * {
-            box-sizing: border-box;
-        }
-        body {
-            margin: 0;
-            color: #0f172a;
-            font-family: Helvetica, Arial, sans-serif;
-            font-size: 9pt;
-            line-height: 1.35;
-        }
-        .header {
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 8px;
-            margin-bottom: 14px;
-        }
-        .brand {
-            font-size: 17pt;
-            font-weight: bold;
-            letter-spacing: 0.4px;
-        }
-        .doc-type {
-            color: #047857;
-            font-size: 10pt;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-        .doc-subtitle {
-            color: #64748b;
-            font-size: 8pt;
-            margin-top: 2px;
-        }
-        .section {
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-            padding: 9px 10px;
-            margin-bottom: 10px;
-        }
-        .section-title {
-            color: #64748b;
-            font-size: 7pt;
-            font-weight: bold;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            margin-bottom: 6px;
-        }
-        .info-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .info-table th {
-            width: 24%;
-            color: #64748b;
-            font-size: 7.5pt;
-            font-weight: normal;
-            text-align: left;
-            padding: 2px 8px 2px 0;
-            vertical-align: top;
-        }
-        .info-table td {
-            font-size: 8.5pt;
-            font-weight: bold;
-            padding: 2px 0;
-            vertical-align: top;
-        }
-        .hero {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-            padding: 12px;
-            margin-bottom: 10px;
-        }
-        .hero-value {
-            color: #047857;
-            font-size: 28pt;
-            font-weight: bold;
-            line-height: 1;
-        }
-        .hero-unit {
-            color: #475569;
-            font-size: 9pt;
-            font-weight: bold;
-        }
-        .hero-label {
-            color: #64748b;
-            font-size: 7pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            margin-bottom: 4px;
-        }
-        .hero-classification {
-            color: #065f46;
-            font-size: 9pt;
-            font-weight: bold;
-            margin-top: 5px;
-        }
-        .measures {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .measures th {
-            border-bottom: 1px solid #0f172a;
-            color: #64748b;
-            font-size: 7pt;
-            text-align: left;
-            text-transform: uppercase;
-            padding: 3px 4px;
-        }
-        .measures td {
-            border-bottom: 1px solid #e2e8f0;
-            font-size: 8pt;
-            padding: 4px;
-        }
-        .measures td.value {
-            font-weight: bold;
-            text-align: right;
-            white-space: nowrap;
-        }
-        .notes {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 4px;
-            color: #334155;
-            font-size: 8pt;
-            font-style: italic;
-            padding: 8px 10px;
-            margin-bottom: 10px;
-            word-wrap: break-word;
-        }
-        .verification {
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-            padding: 9px 10px;
-            margin-top: 12px;
-            page-break-inside: avoid;
-        }
-        .verification-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .verification-table td {
-            vertical-align: top;
-        }
-        .verification-code {
-            font-size: 9pt;
-            font-weight: bold;
-            color: #0f172a;
-            margin-bottom: 3px;
-        }
-        .verification-url {
-            color: #047857;
-            font-size: 7.5pt;
-        }
-        .verification-signature {
-            color: #64748b;
-            font-size: 6.5pt;
-            margin-top: 5px;
-        }
-        .footer {
-            border-top: 1px solid #cbd5e1;
-            color: #64748b;
-            font-size: 7pt;
-            margin-top: 14px;
-            padding-top: 6px;
-        }
-    </style>
+    <title th:text="|Laudo técnico — ${!#strings.isEmpty(laudo.tipo) ? laudo.tipo : 'Avaliação física'}|">Laudo técnico</title>
+    <style th:replace="~{laudo/fragments :: styles}"></style>
 </head>
 <body>
-<div class="header">
-    <div class="brand">ProInsight</div>
-    <div class="doc-type" th:text="${laudo.tipo}">Avaliacao fisica</div>
-    <div class="doc-subtitle">Laudo de avaliacao fisica emitido eletronicamente</div>
-</div>
+<div class="doc-page">
+    <div th:replace="~{laudo/fragments :: masthead(${laudo})}"></div>
 
-<div class="section">
-    <div class="section-title">Identificacao</div>
-    <table class="info-table">
-        <tr>
-            <th>Cliente</th>
-            <td th:text="${laudo.clienteNome}">-</td>
-            <th>Nascimento</th>
-            <td th:text="${laudo.clienteNascimento}">-</td>
-        </tr>
-        <tr>
-            <th>Protocolo</th>
-            <td th:text="${laudo.protocoloNome}">-</td>
-            <th>Data da avaliacao</th>
-            <td th:text="${laudo.dataAvaliacao}">-</td>
-        </tr>
-        <tr>
-            <th>Avaliador</th>
-            <td th:text="${laudo.avaliadorNome != null ? laudo.avaliadorNome : 'Nao informado'}">-</td>
-            <th>CREF</th>
-            <td th:text="${laudo.avaliadorCref != null ? laudo.avaliadorCref : '-'}">-</td>
-        </tr>
-    </table>
-</div>
+    <div class="eyebrow">Laudo de avaliação física</div>
+    <h1 class="doc-title" th:text="${!#strings.isEmpty(laudo.tipo) ? laudo.tipo : 'Avaliação física'}">Avaliação física</h1>
 
-<div class="hero">
-    <div class="hero-label">Resultado principal</div>
-    <span class="hero-value" th:text="${laudo.valor}">-</span>
-    <span class="hero-unit" th:text="${laudo.unidade}">-</span>
-    <div class="hero-classification" th:if="${laudo.classificacao != null}" th:text="|Classificacao: ${laudo.classificacao}|">
-        Classificacao
-    </div>
-</div>
-
-<div class="section">
-    <div class="section-title">Medidas registradas</div>
-    <table class="measures">
+    <table class="meta-grid">
         <colgroup>
-            <col style="width: 72%;" />
-            <col style="width: 28%;" />
+            <col style="width: 40%;" />
+            <col style="width: 26%;" />
+            <col style="width: 34%;" />
         </colgroup>
-        <thead>
         <tr>
-            <th>Parametro</th>
-            <th style="text-align: right;">Valor</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="medida : ${laudo.medidas}">
-            <td th:text="${medida.rotulo}">Parametro</td>
-            <td class="value" th:text="${medida.valor}">-</td>
-        </tr>
-        <tr th:if="${#lists.isEmpty(laudo.medidas)}">
-            <td colspan="2">Nenhuma medida registrada.</td>
-        </tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="notes" th:if="${laudo.observacoes != null}">
-    <strong>Observacoes:</strong>
-    <span th:text="${laudo.observacoes}">-</span>
-</div>
-
-<div class="verification">
-    <div class="section-title">Autenticidade do laudo</div>
-    <table class="verification-table">
-        <tr>
-            <td style="width: 120px;">
-                <img th:src="${laudo.qrDataUri}" width="110" height="110" alt="QR code de verificacao" />
-            </td>
             <td>
-                <div class="verification-code" th:text="|Codigo: ${laudo.codigo}|">Codigo: -</div>
-                <div class="verification-url" th:text="${laudo.verificationUrl}">https://</div>
-                <div class="verification-signature" th:text="|Assinatura: ${laudo.assinatura}|">Assinatura: -</div>
-                <div class="verification-signature" th:text="|Emitido em: ${laudo.emitidoEm}|">Emitido em: -</div>
+                <div class="meta-label">Cliente</div>
+                <div class="meta-value client" th:text="${!#strings.isEmpty(laudo.clienteNome) ? laudo.clienteNome : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Nascimento</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.clienteNascimento) ? laudo.clienteNascimento : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Data da avaliação</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.dataAvaliacao) ? laudo.dataAvaliacao : '-'}">-</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="meta-label">Avaliador</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorNome) ? laudo.avaliadorNome : 'Não informado'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">CREF</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorCref) ? laudo.avaliadorCref : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Protocolo</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.protocoloNome) ? laudo.protocoloNome : '-'}">-</div>
             </td>
         </tr>
     </table>
-</div>
 
-<div class="footer">
-    Documento gerado pelo ProInsight. A autenticidade pode ser conferida pelo QR code ou pelo codigo acima.
+    <table class="hero hero--solo">
+        <tr>
+            <td class="hero-main" style="width: 62%;">
+                <table class="hero-head">
+                    <tr>
+                        <td class="hero-label">Resultado principal</td>
+                    </tr>
+                </table>
+                <div class="hero-value"><span th:text="${laudo.valor != null ? laudo.valor : '-'}">-</span><span class="hero-unit" th:if="${!#strings.isEmpty(laudo.unidade)}" th:text="${laudo.unidade}">-</span></div>
+                <div class="hero-sub" th:if="${!#strings.isEmpty(laudo.protocoloNome)}"
+                     th:text="${(!#strings.isEmpty(laudo.tipo) ? laudo.tipo : 'Avaliação física') + ' · ' + laudo.protocoloNome}">-</div>
+                <div class="hero-sub" th:if="${#strings.isEmpty(laudo.protocoloNome)}"
+                     th:text="${!#strings.isEmpty(laudo.tipo) ? laudo.tipo : 'Avaliação física'}">-</div>
+            </td>
+            <td class="hero-aside">
+                <div class="hero-label">Classificação</div>
+                <div class="hero-aside-value" th:text="${!#strings.isEmpty(laudo.classificacao) ? laudo.classificacao : 'Não informada'}">-</div>
+                <div class="hero-sub" th:text="${!#strings.isEmpty(laudo.classificacao) ? 'Classificação do resultado principal' : 'Classificação não informada'}">-</div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="section avoid">
+        <table class="section-head">
+            <tr>
+                <td class="section-title">Medidas registradas</td>
+                <td class="section-context"
+                    th:text="${laudo.medidas == null or #lists.isEmpty(laudo.medidas) ? 'Nenhum parâmetro registrado' : #lists.size(laudo.medidas) + (#lists.size(laudo.medidas) == 1 ? ' parâmetro registrado' : ' parâmetros registrados')}">-</td>
+            </tr>
+        </table>
+        <div class="section-body">
+            <table class="measures measures-ledger">
+                <colgroup>
+                    <col style="width: 72%;" />
+                    <col style="width: 28%;" />
+                </colgroup>
+                <thead>
+                <tr>
+                    <th>Parâmetro</th>
+                    <th class="num">Valor</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="medida, iter : ${laudo.medidas}" th:classappend="${iter.last} ? 'last' : null">
+                    <td th:text="${medida.rotulo}">Parâmetro</td>
+                    <td class="value" th:text="${medida.valor}">-</td>
+                </tr>
+                <tr th:if="${laudo.medidas == null or #lists.isEmpty(laudo.medidas)}">
+                    <td colspan="2">Nenhuma medida registrada.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <table class="notes avoid" th:if="${!#strings.isEmpty(laudo.observacoes)}">
+        <tr>
+            <td class="notes-label">Observações</td>
+            <td class="notes-text" th:text="${laudo.observacoes}">-</td>
+        </tr>
+    </table>
+
+    <div class="doc-bottom">
+        <div th:replace="~{laudo/fragments :: authenticity(${laudo})}"></div>
+        <div th:replace="~{laudo/fragments :: footer}"></div>
+    </div>
 </div>
 </body>
 </html>
