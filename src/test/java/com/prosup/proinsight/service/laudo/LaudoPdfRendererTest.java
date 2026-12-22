@@ -297,7 +297,7 @@ class LaudoPdfRendererTest {
                 "gauge-current",
                 "gauge-pointer",
                 "left:71.43%",
-                "2.400 m",
+                "gauge-pointer-value\">2.400 m<",
                 "gauge-legend",
                 "legend-label",
                 "legend-range",
@@ -456,7 +456,7 @@ class LaudoPdfRendererTest {
                 "gauge-current",
                 "gauge-pointer",
                 "left:88.54%",
-                "42,5 mL/kg/min",
+                "gauge-pointer-value\">42,5 mL/kg/min<",
                 "gauge-legend",
                 "legend-label",
                 "legend-range",
@@ -604,9 +604,32 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo-imc", context);
 
-        assertThat(html).contains("Índice de Massa Corporal", "Régua normativa", "<svg",
-            "viewBox=\"0 0 1000 112\"", "kg/m²", "Sobrepeso", "18,5", "IMC = massa corporal")
-            .doesNotContain("Frequência cardíaca durante o teste");
+        assertThat(bodyOf(html)).contains(
+                "Índice de Massa Corporal — OMS",
+                "Índice de Massa Corporal (IMC)",
+                "Régua de referência",
+                "class=\"gauge\"",
+                "gauge-current",
+                "gauge-pointer",
+                "left:54.17%",
+                "gauge-pointer-value\">26 kg/m²<",
+                "gauge-legend",
+                "legend-label",
+                "legend-range",
+                "18,5–25 kg/m²",
+                "Medidas registradas",
+                "4 parâmetros registrados",
+                "Faixa atual e interpretação",
+                "Faixa atual",
+                "Sobrepeso",
+                "IMC = massa corporal",
+                "class=\"doc-page\"",
+                "Autenticidade do laudo",
+                "Documento digital",
+                "Página 1 de 1"
+            )
+            .doesNotContain("viewBox=", "Frequência cardíaca durante o teste", " th:");
+        assertThat(html).doesNotContain("@import", "fonts.googleapis");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
 
@@ -615,9 +638,67 @@ class LaudoPdfRendererTest {
         assertThat(pdf.length).isGreaterThan(8_000);
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Índice de Massa Corporal", "Documento gerado pelo ProInsight", "Página 1 de 1");
         }
 
         gravarAmostra("laudo-imc", html, pdf);
+    }
+
+    @Test
+    @DisplayName("renderiza o template IMC sem referencia ou medidas")
+    void renderizaTemplateImcSemDadosOpcionais() throws Exception {
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-imc-sem-referencia",
+            "Maria Silva",
+            "20/05/1990",
+            "15/11/2026",
+            "IMC - OMS",
+            "Indice de Massa Corporal",
+            "26,0",
+            "kg/m²",
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            null,
+            "https://app.proinsight.test/v/codigo-imc-sem-referencia",
+            null
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo-imc", context);
+
+        assertThat(bodyOf(html)).contains(
+                "Índice de Massa Corporal — OMS",
+                "Não informada",
+                "Classificação do resultado principal",
+                "QR indisponível",
+                "Medidas registradas",
+                "Nenhum parâmetro registrado",
+                "Nenhuma medida registrada.",
+                "Faixa atual e interpretação",
+                "IMC = massa corporal"
+            )
+            .doesNotContain("Régua de referência", "gauge-pointer", "reading-label",
+                "src=\"null\"", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-imc-sem-referencia", html, pdf);
     }
 
     @Test

@@ -3,486 +3,191 @@
 <head>
     <meta charset="UTF-8" />
     <title>Laudo de Avaliação Antropométrica — IMC</title>
-    <style>
-        @page {
-            size: A4;
-            margin: 12mm 12mm 14mm 12mm;
-        }
-        * {
-            box-sizing: border-box;
-        }
-        body {
-            margin: 0;
-            color: #0f172a;
-            font-family: Helvetica, Arial, sans-serif;
-            font-size: 8.5pt;
-            line-height: 1.3;
-        }
-        .header {
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 7px;
-            margin-bottom: 10px;
-        }
-        .head-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .head-table td {
-            vertical-align: bottom;
-        }
-        .head-right {
-            text-align: right;
-        }
-        .brand {
-            font-size: 18pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            line-height: 1;
-        }
-        .doc-kicker {
-            color: #047857;
-            font-size: 7pt;
-            font-weight: bold;
-            letter-spacing: 1.1px;
-            text-transform: uppercase;
-            margin-top: 4px;
-        }
-        .doc-title {
-            font-size: 12.5pt;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-        .doc-meta {
-            color: #64748b;
-            font-size: 7.5pt;
-        }
-        .section {
-            border: 1px solid #cbd5e1;
-            border-radius: 3px;
-            padding: 7px 9px;
-            margin-bottom: 7px;
-        }
-        .section-title {
-            color: #64748b;
-            font-size: 6.8pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
-        .info-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .info-table th {
-            width: 17%;
-            color: #64748b;
-            font-size: 7pt;
-            font-weight: normal;
-            text-align: left;
-            padding: 1px 6px 1px 0;
-            vertical-align: top;
-        }
-        .info-table td {
-            width: 33%;
-            font-size: 8pt;
-            font-weight: bold;
-            padding: 1px 0;
-            vertical-align: top;
-        }
-        .hero {
-            border-left: 4px solid #059669;
-            background: #f8fafc;
-            padding: 8px 10px;
-            margin-bottom: 7px;
-        }
-        .hero-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .hero-table td {
-            vertical-align: middle;
-        }
-        .hero-left {
-            width: 62%;
-        }
-        .hero-right {
-            width: 38%;
-            text-align: right;
-        }
-        .hero-label {
-            color: #64748b;
-            font-size: 6.8pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            margin-bottom: 3px;
-        }
-        .hero-value {
-            color: #0f172a;
-            font-size: 29pt;
-            font-weight: bold;
-            line-height: 0.9;
-        }
-        .hero-unit {
-            color: #475569;
-            font-size: 8.5pt;
-            font-weight: bold;
-            margin-left: 3px;
-        }
-        .hero-sub {
-            color: #64748b;
-            font-size: 7.5pt;
-            margin-top: 4px;
-        }
-        .badge {
-            display: inline-block;
-            padding: 3px 9px;
-            border-radius: 10px;
-            font-size: 8pt;
-            font-weight: bold;
-        }
-        .hero-context {
-            color: #64748b;
-            font-size: 7pt;
-            margin-top: 4px;
-        }
-        .gauge {
-            margin-top: 1px;
-        }
-        .ref-head {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 2px;
-        }
-        .ref-head td {
-            vertical-align: bottom;
-        }
-        .ref-context {
-            color: #64748b;
-            font-size: 7pt;
-            text-align: right;
-        }
-        .legend {
-            margin-top: 3px;
-        }
-        .legend-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .legend-table td {
-            font-size: 6.2pt;
-            padding: 1px 3px;
-            vertical-align: top;
-        }
-        .legend-table td.current {
-            font-weight: bold;
-        }
-        .legend-label {
-            color: #334155;
-        }
-        .legend-range {
-            color: #64748b;
-            white-space: nowrap;
-        }
-        .swatch {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 2px;
-            margin-right: 5px;
-            vertical-align: middle;
-        }
-        .grid {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 7px;
-        }
-        .grid td {
-            vertical-align: top;
-        }
-        .grid-left {
-            width: 58%;
-            padding-right: 10px;
-        }
-        .grid-right {
-            width: 42%;
-            border-left: 1px solid #e2e8f0;
-            padding-left: 10px;
-        }
-        .measures {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .measures th {
-            border-bottom: 1px solid #0f172a;
-            color: #64748b;
-            font-size: 6.8pt;
-            letter-spacing: 0.4px;
-            padding: 2px 4px;
-            text-align: left;
-            text-transform: uppercase;
-        }
-        .measures td {
-            border-bottom: 1px solid #e2e8f0;
-            font-size: 7.8pt;
-            padding: 3px 4px;
-        }
-        .measures td.value {
-            font-weight: bold;
-            text-align: right;
-            white-space: nowrap;
-        }
-        .current-box {
-            border-left: 3px solid #64748b;
-            background: #f8fafc;
-            padding: 5px 8px;
-            margin-top: 2px;
-        }
-        .current-name {
-            font-size: 10pt;
-            font-weight: bold;
-            line-height: 1.1;
-        }
-        .current-bounds {
-            color: #64748b;
-            font-size: 7pt;
-            margin-top: 1px;
-        }
-        .formula {
-            color: #0f172a;
-            font-size: 8pt;
-            font-weight: bold;
-            margin-top: 7px;
-        }
-        .panel-text {
-            color: #334155;
-            font-size: 7.3pt;
-            line-height: 1.45;
-            margin: 4px 0 0;
-            text-align: justify;
-        }
-        .notes {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 3px;
-            color: #334155;
-            font-size: 7.5pt;
-            font-style: italic;
-            padding: 6px 9px;
-            margin-bottom: 7px;
-            word-wrap: break-word;
-        }
-        .verification {
-            border: 1px solid #cbd5e1;
-            border-radius: 3px;
-            padding: 7px 9px;
-            margin-top: 8px;
-        }
-        .verification-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .verification-table td {
-            vertical-align: top;
-        }
-        .qr-cell {
-            width: 94px;
-        }
-        .verification-code {
-            color: #0f172a;
-            font-size: 8.5pt;
-            font-weight: bold;
-            margin-bottom: 2px;
-        }
-        .verification-url {
-            color: #047857;
-            font-size: 7.2pt;
-            margin-bottom: 2px;
-        }
-        .verification-signature {
-            color: #64748b;
-            font-size: 6.2pt;
-            margin-top: 2px;
-            word-wrap: break-word;
-        }
-        .footer {
-            border-top: 1px solid #cbd5e1;
-            color: #64748b;
-            font-size: 6.8pt;
-            margin-top: 10px;
-            padding-top: 5px;
-        }
-        .avoid {
-            page-break-inside: avoid;
-        }
-    </style>
+    <style th:replace="~{laudo/fragments :: styles}"></style>
 </head>
 <body>
+<div class="doc-page">
+    <div th:replace="~{laudo/fragments :: masthead(${laudo})}"></div>
 
-<div class="header">
-    <table class="head-table">
+    <div class="eyebrow">Laudo de avaliação antropométrica</div>
+    <h1 class="doc-title">Índice de Massa Corporal — OMS</h1>
+
+    <table class="meta-grid">
+        <colgroup>
+            <col style="width: 40%;" />
+            <col style="width: 26%;" />
+            <col style="width: 34%;" />
+        </colgroup>
         <tr>
             <td>
-                <div class="brand">ProInsight</div>
-                <div class="doc-kicker">Laudo de avaliação antropométrica</div>
-                <div class="doc-title">Índice de Massa Corporal — OMS</div>
+                <div class="meta-label">Cliente</div>
+                <div class="meta-value client" th:text="${!#strings.isEmpty(laudo.clienteNome) ? laudo.clienteNome : '-'}">-</div>
             </td>
-            <td class="head-right">
-                <div class="doc-meta" th:text="|Laudo: ${laudo.codigo}|">Laudo</div>
-                <div class="doc-meta" th:text="|Emitido em ${laudo.emitidoEm}|">Emitido em</div>
+            <td class="meta-divided">
+                <div class="meta-label">Nascimento</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.clienteNascimento) ? laudo.clienteNascimento : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Data da avaliação</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.dataAvaliacao) ? laudo.dataAvaliacao : '-'}">-</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="meta-label">Avaliador</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorNome) ? laudo.avaliadorNome : 'Não informado'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">CREF</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorCref) ? laudo.avaliadorCref : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Protocolo</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.protocoloNome) ? laudo.protocoloNome : 'IMC - OMS'}">-</div>
             </td>
         </tr>
     </table>
-</div>
 
-<div class="section avoid">
-    <table class="info-table">
+    <table class="hero hero--solo">
         <tr>
-            <th>Cliente</th>
-            <td th:text="${laudo.clienteNome}">-</td>
-            <th>Nascimento</th>
-            <td th:text="${laudo.clienteNascimento}">-</td>
-        </tr>
-        <tr>
-            <th>Sexo / idade</th>
-            <td th:text="${laudo.visual != null ? (laudo.visual.clienteSexo != null ? laudo.visual.clienteSexo : '-') + ' · ' + (laudo.visual.clienteIdade != null ? laudo.visual.clienteIdade : '-') : '-'}">-</td>
-            <th>Data da avaliação</th>
-            <td th:text="${laudo.dataAvaliacao}">-</td>
-        </tr>
-        <tr>
-            <th>Avaliador</th>
-            <td th:text="${laudo.avaliadorNome != null ? laudo.avaliadorNome : 'Não informado'}">-</td>
-            <th>CREF</th>
-            <td th:text="${laudo.avaliadorCref != null ? laudo.avaliadorCref : '-'}">-</td>
-        </tr>
-    </table>
-</div>
-
-<div class="hero avoid"
-     th:style="|border-left-color:${laudo.visual != null ? laudo.visual.classificacaoCor : '#059669'}|">
-    <table class="hero-table">
-        <tr>
-            <td class="hero-left">
-                <div class="hero-label">Índice de Massa Corporal (IMC)</div>
-                <span class="hero-value" th:text="${laudo.valor}">-</span>
-                <span class="hero-unit" th:text="${laudo.unidade}">-</span>
-                <div class="hero-sub" th:text="${laudo.protocoloNome != null ? laudo.protocoloNome : 'IMC - OMS'}">IMC</div>
+            <td class="hero-main" style="width: 62%;">
+                <table class="hero-head">
+                    <tr>
+                        <td class="hero-label">Índice de Massa Corporal (IMC)</td>
+                    </tr>
+                </table>
+                <div class="hero-value"><span th:text="${laudo.valor != null ? laudo.valor : '-'}">-</span><span class="hero-unit" th:if="${!#strings.isEmpty(laudo.unidade)}" th:text="${laudo.unidade}">-</span></div>
+                <div class="hero-sub"
+                     th:text="${!#strings.isEmpty(laudo.protocoloNome) ? 'Avaliação antropométrica · ' + laudo.protocoloNome : 'Avaliação antropométrica'}">-</div>
             </td>
-            <td class="hero-right">
+            <td class="hero-aside">
                 <div class="hero-label">Classificação</div>
-                <span class="badge"
-                      th:if="${laudo.visual != null}"
-                      th:style="|background:${laudo.visual.classificacaoCor}; color:${laudo.visual.classificacaoCor == '#f59e0b' ? '#0f172a' : '#ffffff'}|"
-                      th:text="${laudo.visual.classificacaoLegivel != null ? laudo.visual.classificacaoLegivel : laudo.classificacao}">-</span>
-                <div class="hero-context"
+                <div class="hero-aside-value"
+                     th:text="${laudo.visual != null and !#strings.isEmpty(laudo.visual.classificacaoLegivel) ? laudo.visual.classificacaoLegivel : (!#strings.isEmpty(laudo.classificacao) ? laudo.classificacao : 'Não informada')}">-</div>
+                <div class="hero-sub"
                      th:if="${laudo.visual != null and laudo.visual.referencia != null}"
                      th:text="${laudo.visual.referencia.contexto}">-</div>
+                <div class="hero-sub"
+                     th:if="${laudo.visual == null or laudo.visual.referencia == null}">Classificação do resultado principal</div>
             </td>
         </tr>
     </table>
-</div>
 
-<div class="section avoid" th:if="${laudo.visual != null and laudo.visual.reguaSvg != null}">
-    <table class="ref-head">
-        <tr>
-            <td class="section-title" th:text="${laudo.visual.referencia.titulo}">Régua de referência</td>
-            <td class="ref-context" th:text="${laudo.visual.referencia.contexto}"></td>
-        </tr>
-    </table>
-    <div class="gauge" th:utext="${laudo.visual.reguaSvg}">-</div>
-    <div class="legend" th:if="${laudo.visual.referencia != null}">
-        <table class="legend-table">
+    <div class="section avoid"
+         th:if="${laudo.visual != null and laudo.visual.referencia != null and laudo.visual.referencia.faixas != null and !#lists.isEmpty(laudo.visual.referencia.faixas)}">
+        <table class="section-head">
+            <tr>
+                <td class="section-title">Régua de referência</td>
+                <td class="section-context" th:text="${laudo.visual.referencia.contexto}"></td>
+            </tr>
+        </table>
+        <div class="gauge-wrap">
+            <div class="gauge-pointer"
+                 th:if="${laudo.visual.referencia.marcador != null and laudo.visual.referencia.max != null and laudo.visual.referencia.min != null and laudo.visual.referencia.max > laudo.visual.referencia.min}"
+                 th:style="|left:${#numbers.formatDecimal((laudo.visual.referencia.marcador - laudo.visual.referencia.min) / (laudo.visual.referencia.max - laudo.visual.referencia.min) * 100, 1, 2, 'POINT')}%|">
+                <div class="gauge-pointer-value"
+                     th:text="|${laudo.visual.referencia.marcador == T(java.lang.Math).rint(laudo.visual.referencia.marcador) ? #numbers.formatInteger(laudo.visual.referencia.marcador, 1, 'POINT') : #numbers.formatDecimal(laudo.visual.referencia.marcador, 1, 1)} ${laudo.visual.referencia.unidade}|">-</div>
+                <div class="gauge-pointer-pin"></div>
+            </div>
+            <table class="gauge">
+                <tr>
+                    <td th:each="faixa : ${laudo.visual.referencia.faixas}"
+                        th:classappend="${faixa.atual} ? 'gauge-current' : 'gauge-idle'"
+                        th:text="${faixa.rotulo}">-</td>
+                </tr>
+            </table>
+        </div>
+        <table class="gauge-legend">
             <tr>
                 <td th:each="faixa : ${laudo.visual.referencia.faixas}"
                     th:classappend="${faixa.atual} ? 'current' : ''">
                     <span class="swatch" th:style="|background:${faixa.cor}|"></span>
-                    <span class="legend-label" th:text="${faixa.rotulo}">-</span><br />
+                    <span class="legend-label" th:text="${faixa.rotulo}">-</span>
                     <span class="legend-range"
-                          th:text="${#strings.replace(#numbers.formatDecimal(faixa.min, 1, 1), ',0', '') + '–' + #strings.replace(#numbers.formatDecimal(faixa.max, 1, 1), ',0', '') + ' ' + laudo.visual.referencia.unidade}">-</span>
+                                      th:text="|${#strings.replace(#numbers.formatDecimal(faixa.min, 1, 1), ',0', '')}–${#strings.replace(#numbers.formatDecimal(faixa.max, 1, 1), ',0', '')} ${laudo.visual.referencia.unidade}|">-</span>
                 </td>
             </tr>
         </table>
     </div>
-</div>
 
-<table class="grid avoid">
-    <tr>
-        <td class="grid-left">
-            <div class="section-title">Medidas registradas</div>
-            <table class="measures">
-                <colgroup>
-                    <col style="width: 62%;" />
-                    <col style="width: 38%;" />
-                </colgroup>
-                <thead>
-                <tr>
-                    <th>Parâmetro</th>
-                    <th style="text-align: right;">Valor</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="medida : ${laudo.medidas}">
-                    <td th:text="${medida.rotulo}">Parâmetro</td>
-                    <td class="value" th:text="${medida.valor}">-</td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(laudo.medidas)}">
-                    <td colspan="2">Nenhuma medida registrada.</td>
-                </tr>
-                </tbody>
-            </table>
-        </td>
-        <td class="grid-right">
-            <div class="section-title">Faixa atual e interpretação</div>
-            <div th:if="${laudo.visual != null and laudo.visual.referencia != null}">
-                <div class="current-box"
-                     th:each="faixa : ${laudo.visual.referencia.faixas}"
-                     th:if="${faixa.atual}"
-                     th:style="|border-left-color:${faixa.cor}|">
-                    <div class="current-name" th:text="${faixa.rotulo}">-</div>
-                    <div class="current-bounds"
-                         th:text="${#strings.replace(#numbers.formatDecimal(faixa.min, 1, 1), ',0', '') + ' a ' + #strings.replace(#numbers.formatDecimal(faixa.max, 1, 1), ',0', '') + ' ' + laudo.visual.referencia.unidade}">-</div>
-                </div>
-            </div>
-            <div class="formula">IMC = massa corporal (kg) ÷ altura² (m²)</div>
-            <p class="panel-text">
-                O IMC é um indicador populacional de triagem. Ele não distingue massa muscular de
-                gordura corporal nem avalia a distribuição da gordura; por isso deve ser interpretado
-                em conjunto com outras medidas e com a avaliação do profissional responsável.
-            </p>
-        </td>
-    </tr>
-</table>
+    <div class="section avoid">
+        <table class="split">
+            <colgroup>
+                <col style="width: 56%;" />
+                <col style="width: 44%;" />
+            </colgroup>
+            <tr>
+                <td class="split-left">
+                    <table class="col-head">
+                        <tr>
+                            <td class="section-title">Medidas registradas</td>
+                            <td class="section-context"
+                                th:text="${laudo.medidas == null or #lists.isEmpty(laudo.medidas) ? 'Nenhum parâmetro registrado' : #lists.size(laudo.medidas) + (#lists.size(laudo.medidas) == 1 ? ' parâmetro registrado' : ' parâmetros registrados')}">-</td>
+                        </tr>
+                    </table>
+                    <table class="measures">
+                        <colgroup>
+                            <col style="width: 62%;" />
+                            <col style="width: 38%;" />
+                        </colgroup>
+                        <thead th:if="${laudo.medidas != null and !#lists.isEmpty(laudo.medidas)}">
+                        <tr>
+                            <th>Parâmetro</th>
+                            <th class="num">Valor</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="medida, iter : ${laudo.medidas}" th:classappend="${iter.last} ? 'last' : null">
+                            <td th:text="${medida.rotulo}">Parâmetro</td>
+                            <td class="value" th:text="${medida.valor}">-</td>
+                        </tr>
+                        <tr th:if="${laudo.medidas == null or #lists.isEmpty(laudo.medidas)}">
+                            <td colspan="2">Nenhuma medida registrada.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </td>
+                <td class="split-right">
+                    <table class="col-head">
+                        <tr>
+                            <td class="section-title">Faixa atual e interpretação</td>
+                        </tr>
+                    </table>
+                    <div th:if="${laudo.visual != null and laudo.visual.referencia != null}">
+                        <div class="reading"
+                             th:each="faixa : ${laudo.visual.referencia.faixas}"
+                             th:if="${faixa.atual}"
+                             th:style="|border-top-color:${faixa.cor}|">
+                            <div class="reading-label">Faixa atual</div>
+                            <div class="reading-name">
+                                <span th:text="${faixa.rotulo}">-</span>
+                                <span class="reading-range"
+                          th:text="|${#strings.replace(#numbers.formatDecimal(faixa.min, 1, 1), ',0', '')}–${#strings.replace(#numbers.formatDecimal(faixa.max, 1, 1), ',0', '')} ${laudo.visual.referencia.unidade}|">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="formula">IMC = massa corporal (kg) ÷ altura² (m²)</div>
+                    <p class="panel-text">
+                        O IMC é um indicador populacional de triagem. Ele não distingue massa muscular de
+                        gordura corporal nem avalia a distribuição da gordura; por isso deve ser interpretado
+                        em conjunto com outras medidas e com a avaliação do profissional responsável.
+                    </p>
+                </td>
+            </tr>
+        </table>
+    </div>
 
-<div class="notes avoid"
-     th:if="${laudo.observacoes != null and !#strings.isEmpty(laudo.observacoes)}">
-    <strong>Observações:</strong>
-    <span th:text="${laudo.observacoes}">-</span>
-</div>
-
-<div class="verification avoid">
-    <div class="section-title">Autenticidade do laudo</div>
-    <table class="verification-table">
+    <table class="notes avoid" th:if="${!#strings.isEmpty(laudo.observacoes)}">
         <tr>
-            <td class="qr-cell">
-                <img th:src="${laudo.qrDataUri}" width="84" height="84" alt="QR code de verificação" />
-            </td>
-            <td>
-                <div class="verification-code" th:text="|Código: ${laudo.codigo}|">Código: -</div>
-                <div class="verification-url" th:text="${laudo.verificationUrl}">https://</div>
-                <div class="verification-signature" th:text="|Assinatura: ${laudo.assinatura}|">Assinatura: -</div>
-                <div class="verification-signature" th:text="|Emitido em: ${laudo.emitidoEm}|">Emitido em: -</div>
-            </td>
+            <td class="notes-label">Observações</td>
+            <td class="notes-text" th:text="${laudo.observacoes}">-</td>
         </tr>
     </table>
-</div>
 
-<div class="footer">
-    Documento gerado pelo ProInsight. A autenticidade pode ser conferida pelo QR code ou pelo código acima.
+    <div class="doc-bottom">
+        <div th:replace="~{laudo/fragments :: authenticity(${laudo})}"></div>
+        <div th:replace="~{laudo/fragments :: footer}"></div>
+    </div>
 </div>
-
 </body>
 </html>
