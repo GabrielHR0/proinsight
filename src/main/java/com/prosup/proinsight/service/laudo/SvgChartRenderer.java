@@ -73,13 +73,13 @@ public class SvgChartRenderer {
                 svg.append("<rect x=\"").append(n(x1 + 1)).append("\" y=\"").append(n(yBarra + 1))
                     .append("\" width=\"").append(n(Math.max(0, largura - 2))).append("\" height=\"")
                     .append(n(alturaBarra - 2))
-                    .append("\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.5\"/>");
+                    .append("\" fill=\"none\" stroke=\"#0B1F1A\" stroke-width=\"2.5\"/>");
             }
         }
 
         svg.append("<rect x=\"").append(n(REGUA_INSET)).append("\" y=\"").append(n(yBarra))
             .append("\" width=\"").append(n(larguraBarra)).append("\" height=\"").append(n(alturaBarra))
-            .append("\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"0.8\"/>");
+            .append("\" fill=\"none\" stroke=\"#B7C7C1\" stroke-width=\"0.8\"/>");
 
         Set<Double> limites = new LinkedHashSet<>();
         limites.add(min);
@@ -95,9 +95,9 @@ public class SvgChartRenderer {
             double x = escala(limite, min, max, larguraBarra);
             svg.append("<line x1=\"").append(n(x)).append("\" y1=\"").append(n(yBarra + alturaBarra))
                 .append("\" x2=\"").append(n(x)).append("\" y2=\"").append(n(yBarra + alturaBarra + 4))
-                .append("\" stroke=\"#64748b\" stroke-width=\"1\"/>");
+                .append("\" stroke=\"#657A72\" stroke-width=\"1\"/>");
             svg.append("<text x=\"").append(n(x)).append("\" y=\"").append(n(yBarra + alturaBarra + 18))
-                .append("\" text-anchor=\"middle\" font-size=\"13\" fill=\"#64748b\">")
+                .append("\" text-anchor=\"middle\" font-size=\"13\" fill=\"#657A72\">")
                 .append(esc(formatarNumero(limite))).append("</text>");
         }
 
@@ -106,11 +106,11 @@ public class SvgChartRenderer {
             double x = escala(marcador, min, max, larguraBarra);
             svg.append("<line x1=\"").append(n(x)).append("\" y1=\"22\" x2=\"").append(n(x))
                 .append("\" y2=\"").append(n(yBarra + alturaBarra))
-                .append("\" stroke=\"#0f172a\" stroke-width=\"1.5\"/>");
+                .append("\" stroke=\"#0B1F1A\" stroke-width=\"1.5\"/>");
             svg.append("<polygon points=\"").append(n(x)).append(",34 ").append(n(x - 6)).append(",24 ")
-                .append(n(x + 6)).append(",24\" fill=\"#0f172a\"/>");
+                .append(n(x + 6)).append(",24\" fill=\"#0B1F1A\"/>");
             svg.append("<text x=\"").append(n(x)).append("\" y=\"17\" text-anchor=\"middle\" ")
-                .append("font-size=\"17\" font-weight=\"bold\" fill=\"#0f172a\">")
+                .append("font-size=\"17\" font-weight=\"bold\" fill=\"#0B1F1A\">")
                 .append(esc(formatarNumero(marcador))).append(' ')
                 .append(esc(referencia.unidade())).append("</text>");
         }
@@ -158,9 +158,9 @@ public class SvgChartRenderer {
             double y = mapearY(valor, yMin, yMax, margemTopo, alturaPlot);
             svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(y))
                 .append("\" x2=\"").append(n(LARGURA_GRAFICO - margemDireita)).append("\" y2=\"").append(n(y))
-                .append("\" stroke=\"#e2e8f0\" stroke-width=\"1\" stroke-dasharray=\"4 6\"/>");
+                .append("\" stroke=\"#E1EAE6\" stroke-width=\"1\" stroke-dasharray=\"4 6\"/>");
             svg.append("<text x=\"").append(n(margemEsquerda - 12)).append("\" y=\"").append(n(y + 5))
-                .append("\" text-anchor=\"end\" font-size=\"15\" fill=\"#64748b\">")
+                .append("\" text-anchor=\"end\" font-size=\"15\" fill=\"#657A72\">")
                 .append(valor).append("</text>");
         }
 
@@ -168,16 +168,16 @@ public class SvgChartRenderer {
         for (int tempo = 0; tempo <= maxTempo; tempo += passoX) {
             double x = mapearX(tempo, maxTempo, margemEsquerda, larguraPlot);
             svg.append("<text x=\"").append(n(x)).append("\" y=\"").append(n(ALTURA_GRAFICO - 22))
-                .append("\" text-anchor=\"middle\" font-size=\"15\" fill=\"#64748b\">")
+                .append("\" text-anchor=\"middle\" font-size=\"15\" fill=\"#657A72\">")
                 .append(esc(formatarTempo(tempo))).append("</text>");
         }
 
         svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(margemTopo + alturaPlot))
             .append("\" x2=\"").append(n(LARGURA_GRAFICO - margemDireita)).append("\" y2=\"")
-            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
+            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#B7C7C1\" stroke-width=\"1\"/>");
         svg.append("<line x1=\"").append(n(margemEsquerda)).append("\" y1=\"").append(n(margemTopo))
             .append("\" x2=\"").append(n(margemEsquerda)).append("\" y2=\"")
-            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
+            .append(n(margemTopo + alturaPlot)).append("\" stroke=\"#B7C7C1\" stroke-width=\"1\"/>");
 
         StringBuilder pontosLinha = new StringBuilder();
         double baseY = margemTopo + alturaPlot;
@@ -192,15 +192,15 @@ public class SvgChartRenderer {
         double ultimoX = mapearX(pontos.get(pontos.size() - 1).tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
         area.append(" L ").append(n(ultimoX)).append(' ').append(n(baseY)).append(" Z");
 
-        svg.append("<path d=\"").append(area).append("\" fill=\"#059669\" fill-opacity=\"0.10\"/>");
+        svg.append("<path d=\"").append(area).append("\" fill=\"#047857\" fill-opacity=\"0.10\"/>");
         svg.append("<polyline points=\"").append(pontosLinha.toString().trim())
-            .append("\" fill=\"none\" stroke=\"#059669\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>");
+            .append("\" fill=\"none\" stroke=\"#047857\" stroke-width=\"3\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>");
 
         for (Ponto ponto : pontos) {
             double x = mapearX(ponto.tempoSegundos(), maxTempo, margemEsquerda, larguraPlot);
             double y = mapearY(ponto.bpm(), yMin, yMax, margemTopo, alturaPlot);
             svg.append("<circle cx=\"").append(n(x)).append("\" cy=\"").append(n(y))
-                .append("\" r=\"4\" fill=\"#059669\" stroke=\"#ffffff\" stroke-width=\"1.2\"/>");
+                .append("\" r=\"4\" fill=\"#047857\" stroke=\"#ffffff\" stroke-width=\"1.2\"/>");
         }
 
         Ponto ultimo = pontos.get(pontos.size() - 1);
@@ -209,7 +209,7 @@ public class SvgChartRenderer {
         double textoX = ancorarFim ? ultimoX - 8 : ultimoX + 8;
         svg.append("<text x=\"").append(n(textoX)).append("\" y=\"").append(n(ultimoY - 12))
             .append("\" text-anchor=\"").append(ancorarFim ? "end" : "start")
-            .append("\" font-size=\"16\" font-weight=\"bold\" fill=\"#0f172a\">")
+            .append("\" font-size=\"16\" font-weight=\"bold\" fill=\"#0B1F1A\">")
             .append(ultimo.bpm()).append(" bpm</text>");
 
         svg.append("</svg>");

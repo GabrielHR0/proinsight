@@ -219,7 +219,7 @@ class LaudoPdfRendererTest {
     }
 
     @Test
-    @DisplayName("renderiza o template Cooper com regua e grafico SVG inline")
+    @DisplayName("renderiza o template Cooper com regua HTML e grafico SVG inline")
     void renderizaTemplateCooperComSvg() throws Exception {
         SpringTemplateEngine templateEngine = templateEngine();
 
@@ -290,9 +290,25 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo-cooper", context);
 
-        assertThat(html).contains("Teste de Cooper", "Régua de referência", "<svg",
-            "viewBox=\"0 0 1000 112\"", "viewBox=\"0 0 1000 310\"", "legend-label",
-            "legend-range");
+        assertThat(bodyOf(html)).contains(
+                "Teste de Cooper — 12 minutos",
+                "Régua de referência",
+                "class=\"gauge\"",
+                "gauge-current",
+                "gauge-pointer",
+                "left:71.43%",
+                "gauge-legend",
+                "legend-label",
+                "legend-range",
+                "<svg",
+                "viewBox=\"0 0 1000 310\"",
+                "class=\"doc-page\"",
+                "Autenticidade do laudo",
+                "Documento digital",
+                "Página 1 de 1"
+            )
+            .doesNotContain("viewBox=\"0 0 1000 112\"", " th:");
+        assertThat(html).doesNotContain("@import", "fonts.googleapis");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
 
@@ -301,9 +317,64 @@ class LaudoPdfRendererTest {
         assertThat(pdf.length).isGreaterThan(8_000);
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Teste de Cooper", "Documento gerado pelo ProInsight", "Página 1 de 1");
         }
 
         gravarAmostra("laudo-cooper", html, pdf);
+    }
+
+    @Test
+    @DisplayName("renderiza o template Cooper sem referencia, grafico ou medidas")
+    void renderizaTemplateCooperSemDadosOpcionais() throws Exception {
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-cooper-sem-referencia",
+            "Maria Silva",
+            "20/05/1990",
+            "15/11/2026",
+            "VO2max - Cooper 12 min",
+            "Avaliacao cardiorrespiratoria",
+            "42,5",
+            "mL/kg/min",
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            null,
+            "https://app.proinsight.test/v/codigo-cooper-sem-referencia",
+            null
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo-cooper", context);
+
+        assertThat(bodyOf(html)).contains(
+                "Teste de Cooper — 12 minutos",
+                "Não informada",
+                "Classificação do resultado principal",
+                "QR indisponível",
+                "Nenhum parâmetro registrado",
+                "Nenhuma medida registrada."
+            )
+            .doesNotContain("Régua de referência", "Frequência cardíaca durante o teste",
+                "gauge-pointer", "src=\"null\"", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-cooper-sem-referencia", html, pdf);
     }
 
     @Test
