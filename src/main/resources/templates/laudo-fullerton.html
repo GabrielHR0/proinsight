@@ -5,6 +5,15 @@
     <title>Laudo de Avaliação Funcional — Bateria de Fullerton</title>
     <style th:replace="~{laudo/fragments :: styles}"></style>
     <style>
+        .hero--solo td {
+            padding-bottom: 13pt;
+            padding-top: 13pt;
+        }
+
+        .section {
+            margin-top: 6pt;
+        }
+
         .tests-table {
             width: 100%;
             table-layout: fixed;
@@ -30,7 +39,7 @@
             color: #364B44;
             font-size: 7.4pt;
             line-height: 1.25;
-            padding: 4pt 8pt 4pt 0;
+            padding: 3pt 8pt 3pt 0;
             vertical-align: middle;
         }
 
@@ -45,8 +54,8 @@
         .test-avatar {
             border: 0.5pt solid #E1EAE6;
             display: block;
-            height: 42pt;
-            width: 42pt;
+            height: 54px;
+            width: 54px;
         }
 
         .test-name {
@@ -228,7 +237,7 @@
                              class="test-avatar"
                              th:src="${teste.avatarDataUri}"
                              th:alt="|Ilustração do teste ${teste.nome}|"
-                             width="42" height="42" />
+                             width="54" height="54" />
                     </td>
                     <td>
                         <div class="test-name">

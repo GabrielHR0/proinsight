@@ -992,6 +992,7 @@ class LaudoPdfRendererTest {
                 "src=\"null\"", " th:");
         assertThat(html).doesNotContain("@import", "fonts.googleapis");
         assertThat(bodyOf(html).split("class=\"test-avatar\"", -1).length - 1).isEqualTo(6);
+        assertThat(bodyOf(html).split("width=\"54\" height=\"54\"", -1).length - 1).isEqualTo(6);
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
         gravarAmostra("laudo-fullerton", html, pdf);
