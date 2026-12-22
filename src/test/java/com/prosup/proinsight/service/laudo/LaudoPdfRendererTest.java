@@ -780,14 +780,48 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo-bioimpedancia", context);
 
-        assertThat(html).contains("Bioimpedância elétrica", "Gordura corporal", "Massa magra",
-                "Massa gorda", "IMC calculado", "Distribuição da massa corporal",
-                "Mapeamento corporal", "Vista frontal", "Vista dorsal",
-                "aria-label=\"Silhueta frontal\"", "aria-label=\"Silhueta dorsal\"",
-                "Régua normativa", "<svg", "viewBox=\"0 0 1000 112\"",
-                "Parâmetros adicionais medidos", "Gordura visceral", "Taxa metabólica basal",
-                "Bioimpedância")
-            .doesNotContain("Frequência cardíaca durante o teste");
+        assertThat(bodyOf(html)).contains(
+                "Laudo de composição corporal",
+                "Bioimpedância elétrica",
+                "Gordura corporal",
+                "Bom",
+                "Massa magra",
+                "Massa gorda",
+                "IMC calculado",
+                "Distribuição da massa corporal",
+                "Mapeamento corporal",
+                "Vista frontal",
+                "Vista dorsal",
+                "aria-label=\"Silhueta frontal\"",
+                "aria-label=\"Silhueta dorsal\"",
+                "Régua de referência",
+                "class=\"gauge\"",
+                "gauge-current",
+                "gauge-pointer",
+                "left:52.04%",
+                "gauge-pointer-value\">16 %<",
+                "gauge-legend",
+                "legend-label",
+                "legend-range",
+                "11,3–13,8 %",
+                "Medidas registradas",
+                "10 parâmetros registrados",
+                "Faixa atual e interpretação",
+                "Faixa atual",
+                "13,8–17,4 %",
+                "Massa gorda = peso",
+                "Parâmetros adicionais medidos",
+                "Água corporal total",
+                "Gordura visceral",
+                "Taxa metabólica basal",
+                "39,8 L",
+                "class=\"doc-page\"",
+                "Autenticidade do laudo",
+                "Documento digital",
+                "Página 1 de 1"
+            )
+            .doesNotContain("viewBox=\"0 0 1000 112\"", "Frequência cardíaca durante o teste", " th:");
+        assertThat(html).doesNotContain("@import", "fonts.googleapis");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
         gravarAmostra("laudo-bioimpedancia", html, pdf);
@@ -797,7 +831,67 @@ class LaudoPdfRendererTest {
         assertThat(pdf.length).isGreaterThan(8_000);
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Bioimpedância", "Documento gerado pelo ProInsight", "Página 1 de 1");
         }
+    }
+
+    @Test
+    @DisplayName("renderiza o template de bioimpedancia sem composicao, referencia ou medidas")
+    void renderizaTemplateBioimpedanciaSemDadosOpcionais() throws Exception {
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-bio-sem-composicao",
+            "Maria Silva",
+            "20/05/1990",
+            "15/11/2026",
+            "Bioimpedancia",
+            "Composicao corporal por bioimpedancia",
+            "16,0",
+            "%",
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            null,
+            "https://app.proinsight.test/v/codigo-bio-sem-composicao",
+            null
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo-bioimpedancia", context);
+
+        assertThat(bodyOf(html)).contains(
+                "Laudo de composição corporal",
+                "Bioimpedância elétrica",
+                "Gordura corporal",
+                "Classificação não informada",
+                "QR indisponível",
+                "Medidas registradas",
+                "Nenhum parâmetro registrado",
+                "Nenhuma medida registrada.",
+                "Faixa atual e interpretação",
+                "Massa gorda = peso"
+            )
+            .doesNotContain("Régua de referência", "gauge-pointer", "reading-label",
+                "Distribuição da massa corporal", "Mapeamento corporal",
+                "Parâmetros adicionais medidos", "src=\"null\"", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-bioimpedancia-sem-composicao", html, pdf);
     }
 
     @Test
