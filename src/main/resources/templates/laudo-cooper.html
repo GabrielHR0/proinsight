@@ -86,7 +86,7 @@
                  th:if="${laudo.visual.referencia.marcador != null and laudo.visual.referencia.max != null and laudo.visual.referencia.min != null and laudo.visual.referencia.max > laudo.visual.referencia.min}"
                  th:style="|left:${#numbers.formatDecimal((laudo.visual.referencia.marcador - laudo.visual.referencia.min) / (laudo.visual.referencia.max - laudo.visual.referencia.min) * 100, 1, 2, 'POINT')}%|">
                 <div class="gauge-pointer-value"
-                     th:text="|${#numbers.formatInteger(laudo.visual.referencia.marcador, 1, 'POINT')} ${laudo.visual.referencia.unidade}|">-</div>
+                     th:text="|${laudo.visual.referencia.marcador == T(java.lang.Math).rint(laudo.visual.referencia.marcador) ? #numbers.formatInteger(laudo.visual.referencia.marcador, 1, 'POINT') : #numbers.formatDecimal(laudo.visual.referencia.marcador, 1, 1, 'POINT')} ${laudo.visual.referencia.unidade}|">-</div>
                 <div class="gauge-pointer-pin"></div>
             </div>
             <table class="gauge">

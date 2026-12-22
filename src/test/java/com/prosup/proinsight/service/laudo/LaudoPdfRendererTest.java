@@ -297,6 +297,7 @@ class LaudoPdfRendererTest {
                 "gauge-current",
                 "gauge-pointer",
                 "left:71.43%",
+                "2.400 m",
                 "gauge-legend",
                 "legend-label",
                 "legend-range",
@@ -447,10 +448,30 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo-esteira", context);
 
-        assertThat(html).contains("Esteira incremental — VO2 máximo", "VO2 máximo estimado",
-            "Régua de referência", "Frequência cardíaca durante o teste incremental",
-            "Carga final e medidas registradas", "<svg",
-            "viewBox=\"0 0 1000 112\"", "viewBox=\"0 0 1000 310\"", "42,5");
+        assertThat(bodyOf(html)).contains(
+                "Esteira incremental — VO2 máximo",
+                "VO2 máximo estimado",
+                "Régua de referência",
+                "class=\"gauge\"",
+                "gauge-current",
+                "gauge-pointer",
+                "left:88.54%",
+                "42,5 mL/kg/min",
+                "gauge-legend",
+                "legend-label",
+                "legend-range",
+                "Frequência cardíaca durante o teste incremental",
+                "Carga final e medidas registradas",
+                "7 parâmetros registrados",
+                "<svg",
+                "viewBox=\"0 0 1000 310\"",
+                "class=\"doc-page\"",
+                "Autenticidade do laudo",
+                "Documento digital",
+                "Página 1 de 1"
+            )
+            .doesNotContain("viewBox=\"0 0 1000 112\"", " th:");
+        assertThat(html).doesNotContain("@import", "fonts.googleapis");
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
 
@@ -459,9 +480,65 @@ class LaudoPdfRendererTest {
         assertThat(pdf.length).isGreaterThan(8_000);
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Esteira incremental", "Documento gerado pelo ProInsight", "Página 1 de 1");
         }
 
         gravarAmostra("laudo-esteira", html, pdf);
+    }
+
+    @Test
+    @DisplayName("renderiza o template de esteira sem referencia, grafico ou medidas")
+    void renderizaTemplateEsteiraSemDadosOpcionais() throws Exception {
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-esteira-sem-referencia",
+            "Joao Esteira",
+            "20/05/1990",
+            "15/11/2026",
+            "Esteira Incremental",
+            "Avaliacao cardiorrespiratoria",
+            "42,5",
+            "mL/kg/min",
+            null,
+            List.of(),
+            null,
+            null,
+            null,
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            null,
+            "https://app.proinsight.test/v/codigo-esteira-sem-referencia",
+            null
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo-esteira", context);
+
+        assertThat(bodyOf(html)).contains(
+                "Esteira incremental — VO2 máximo",
+                "Não informada",
+                "Classificação do resultado principal",
+                "QR indisponível",
+                "Carga final e medidas registradas",
+                "Nenhum parâmetro registrado",
+                "Nenhuma medida registrada."
+            )
+            .doesNotContain("Régua de referência", "Frequência cardíaca durante o teste incremental",
+                "gauge-pointer", "src=\"null\"", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+        }
+
+        gravarAmostra("laudo-esteira-sem-referencia", html, pdf);
     }
 
     @Test
