@@ -58,7 +58,8 @@ class LaudoVisualBuilderTest {
             tabelaMapper,
             referenciaService,
             new SvgChartRenderer(),
-            new SilhouetteRenderer()
+            new SilhouetteRenderer(),
+            new FuncionalAvatarProvider()
         );
     }
 
@@ -325,6 +326,9 @@ class LaudoVisualBuilderTest {
         assertThat(visual.funcional().testes().get(0).status()).isEqualTo("Acima da média");
         assertThat(visual.funcional().testes().get(0).cor()).isEqualTo(ClassificacaoPalette.EXCELENTE);
         assertThat(visual.funcional().testes().get(0).percentil()).isEqualTo(80);
+        assertThat(visual.funcional().testes())
+            .allSatisfy(teste -> assertThat(teste.avatarDataUri())
+                .startsWith("data:image/png;base64,"));
 
         assertThat(visual.funcional().testes().get(5).valor()).isEqualTo("6,4");
         assertThat(visual.funcional().testes().get(5).status()).isEqualTo("Adequado para a idade");

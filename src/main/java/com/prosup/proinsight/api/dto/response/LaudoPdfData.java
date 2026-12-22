@@ -96,8 +96,17 @@ public record LaudoPdfData(
         String unidade,
         String status,
         String cor,
-        Integer percentil
+        Integer percentil,
+        String avatarDataUri
     ) {
+        public Teste(String nome,
+                     String valor,
+                     String unidade,
+                     String status,
+                     String cor,
+                     Integer percentil) {
+            this(nome, valor, unidade, status, cor, percentil, null);
+        }
     }
 
     public record Composicao(

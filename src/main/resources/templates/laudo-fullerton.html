@@ -3,378 +3,293 @@
 <head>
     <meta charset="UTF-8" />
     <title>Laudo de Avaliação Funcional — Bateria de Fullerton</title>
+    <style th:replace="~{laudo/fragments :: styles}"></style>
     <style>
-        @page {
-            size: A4;
-            margin: 12mm 12mm 14mm 12mm;
+        .tests-table {
+            width: 100%;
+            table-layout: fixed;
         }
-        * {
-            box-sizing: border-box;
+
+        .tests-table th {
+            border-bottom: 0.5pt solid #D5E1DC;
+            color: #63766F;
+            font-size: 5.9pt;
+            font-weight: 600;
+            letter-spacing: 0.09em;
+            padding: 0 8pt 3pt 0;
+            text-align: left;
+            text-transform: uppercase;
         }
-        body {
-            margin: 0;
-            color: #0f172a;
-            font-family: Helvetica, Arial, sans-serif;
-            font-size: 8.5pt;
+
+        .tests-table th.num {
+            text-align: right;
+        }
+
+        .tests-table td {
+            border-bottom: 0.5pt solid #E1EAE6;
+            color: #364B44;
+            font-size: 7.4pt;
+            line-height: 1.25;
+            padding: 4pt 8pt 4pt 0;
+            vertical-align: middle;
+        }
+
+        .tests-table tr.last td {
+            border-bottom: 0;
+        }
+
+        .test-avatar-cell {
+            padding-right: 7pt;
+        }
+
+        .test-avatar {
+            border: 0.5pt solid #E1EAE6;
+            display: block;
+            height: 42pt;
+            width: 42pt;
+        }
+
+        .test-name {
+            color: #0B1F1A;
+            font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+            font-size: 7.9pt;
+            font-weight: 600;
+            line-height: 1.25;
+        }
+
+        .test-index {
+            color: #657A72;
+            font-family: 'IBM Plex Mono', 'Courier New', monospace;
+            font-size: 6pt;
+            font-weight: 600;
+            margin-right: 4pt;
+        }
+
+        .test-result {
+            color: #0B1F1A;
+            font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+            font-size: 9pt;
+            font-weight: 700;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .test-result .unit {
+            color: #657A72;
+            font-family: 'Inter', Helvetica, Arial, sans-serif;
+            font-size: 6.2pt;
+            font-weight: 500;
+            margin-left: 2pt;
+        }
+
+        .test-status {
+            font-size: 6.2pt;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            line-height: 1.3;
+            text-transform: uppercase;
+        }
+
+        .test-percentile {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .test-percentile-prefix {
+            color: #657A72;
+            font-family: 'IBM Plex Mono', 'Courier New', monospace;
+            font-size: 5.8pt;
+            font-weight: 500;
+            margin-right: 2pt;
+        }
+
+        .test-percentile-value {
+            color: #0B1F1A;
+            font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+            font-size: 9pt;
+            font-weight: 700;
+        }
+
+        .test-percentile-low {
+            color: #63766F;
+            font-size: 6pt;
             line-height: 1.3;
         }
-        .header {
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 7px;
-            margin-bottom: 10px;
-        }
-        .head-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .head-table td {
-            vertical-align: bottom;
-        }
-        .head-right {
-            text-align: right;
-        }
-        .brand {
-            font-size: 18pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            line-height: 1;
-        }
-        .doc-kicker {
-            color: #047857;
-            font-size: 7pt;
-            font-weight: bold;
-            letter-spacing: 1.1px;
-            text-transform: uppercase;
-            margin-top: 4px;
-        }
-        .doc-title {
-            font-size: 12.5pt;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-        .doc-meta {
-            color: #64748b;
-            font-size: 7.5pt;
-        }
-        .section {
-            border: 1px solid #cbd5e1;
-            border-radius: 3px;
-            padding: 7px 9px;
-            margin-bottom: 7px;
-        }
-        .section-title {
-            color: #64748b;
-            font-size: 6.8pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
-        .info-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .info-table th {
-            width: 17%;
-            color: #64748b;
-            font-size: 7pt;
-            font-weight: normal;
-            text-align: left;
-            padding: 1px 6px 1px 0;
-            vertical-align: top;
-        }
-        .info-table td {
-            width: 33%;
-            font-size: 8pt;
-            font-weight: bold;
-            padding: 1px 0;
-            vertical-align: top;
-        }
-        .hero {
-            border-left: 4px solid #059669;
-            background: #f8fafc;
-            padding: 8px 10px;
-            margin-bottom: 7px;
-        }
-        .hero-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .hero-table td {
-            vertical-align: middle;
-        }
-        .hero-left {
-            width: 62%;
-        }
-        .hero-right {
-            width: 38%;
-            text-align: right;
-        }
-        .hero-label {
-            color: #64748b;
-            font-size: 6.8pt;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            margin-bottom: 3px;
-        }
-        .hero-value {
-            color: #047857;
-            font-size: 29pt;
-            font-weight: bold;
-            line-height: 0.9;
-        }
-        .hero-unit {
-            color: #475569;
-            font-size: 8.5pt;
-            font-weight: bold;
-            margin-left: 3px;
-        }
-        .hero-sub {
-            color: #64748b;
-            font-size: 7.5pt;
-            margin-top: 4px;
-        }
-        .badge {
-            display: inline-block;
-            padding: 3px 9px;
-            border-radius: 10px;
-            font-size: 8pt;
-            font-weight: bold;
-        }
-        .hero-context {
-            color: #64748b;
-            font-size: 7pt;
-            margin-top: 4px;
-        }
-        .tests {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .tests th {
-            border-bottom: 1px solid #0f172a;
-            color: #64748b;
-            font-size: 6.8pt;
-            letter-spacing: 0.4px;
-            padding: 2px 5px;
-            text-align: left;
-            text-transform: uppercase;
-        }
-        .tests td {
-            border-bottom: 1px solid #e2e8f0;
-            font-size: 7.8pt;
-            padding: 4px 5px;
-            vertical-align: middle;
-        }
-        .tests tr:last-child td {
-            border-bottom: none;
-        }
-        .tests .name {
-            font-weight: bold;
-        }
-        .tests .result {
-            font-weight: bold;
-            text-align: right;
-            white-space: nowrap;
-        }
-        .tests .unit {
-            color: #64748b;
-            font-size: 6.8pt;
-            font-weight: normal;
-        }
-        .tests .status {
-            font-size: 7pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-        .tests .percentile {
-            color: #475569;
-            text-align: right;
-            white-space: nowrap;
-        }
-        .notes {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 3px;
-            color: #334155;
-            font-size: 7.5pt;
-            font-style: italic;
-            padding: 6px 9px;
-            margin-bottom: 7px;
-            word-wrap: break-word;
-        }
-        .verification {
-            border: 1px solid #cbd5e1;
-            border-radius: 3px;
-            padding: 7px 9px;
-            margin-top: 8px;
-        }
-        .verification-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .verification-table td {
-            vertical-align: top;
-        }
-        .qr-cell {
-            width: 94px;
-        }
-        .verification-code {
-            color: #0f172a;
-            font-size: 8.5pt;
-            font-weight: bold;
-            margin-bottom: 2px;
-        }
-        .verification-url {
-            color: #047857;
-            font-size: 7.2pt;
-            margin-bottom: 2px;
-        }
-        .verification-signature {
-            color: #64748b;
-            font-size: 6.2pt;
-            margin-top: 2px;
-            word-wrap: break-word;
-        }
-        .footer {
-            border-top: 1px solid #cbd5e1;
-            color: #64748b;
-            font-size: 6.8pt;
-            margin-top: 10px;
-            padding-top: 5px;
-        }
-        .avoid {
-            page-break-inside: avoid;
+
+        .hero-value-empty {
+            color: #C7DAD5;
+            font-size: 22pt;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
         }
     </style>
 </head>
 <body>
+<div class="doc-page">
+    <div th:replace="~{laudo/fragments :: masthead(${laudo})}"></div>
 
-<div class="header">
-    <table class="head-table">
-        <tr>
-            <td>
-                <div class="brand">ProInsight</div>
-                <div class="doc-kicker">Laudo de avaliação funcional</div>
-                <div class="doc-title">Bateria de Fullerton — aptidão funcional do idoso</div>
-            </td>
-            <td class="head-right">
-                <div class="doc-meta" th:text="|Laudo: ${laudo.codigo}|">Laudo</div>
-                <div class="doc-meta" th:text="|Emitido em ${laudo.emitidoEm}|">Emitido em</div>
-            </td>
-        </tr>
-    </table>
-</div>
+    <div class="eyebrow">Laudo de avaliação funcional</div>
+    <h1 class="doc-title">Bateria de Fullerton</h1>
 
-<div class="section avoid">
-    <table class="info-table">
-        <tr>
-            <th>Cliente</th>
-            <td th:text="${laudo.clienteNome}">-</td>
-            <th>Nascimento</th>
-            <td th:text="${laudo.clienteNascimento}">-</td>
-        </tr>
-        <tr>
-            <th>Sexo / idade</th>
-            <td th:text="${laudo.visual != null ? (laudo.visual.clienteSexo != null ? laudo.visual.clienteSexo : '-') + ' · ' + (laudo.visual.clienteIdade != null ? laudo.visual.clienteIdade : '-') : '-'}">-</td>
-            <th>Data da avaliação</th>
-            <td th:text="${laudo.dataAvaliacao}">-</td>
-        </tr>
-        <tr>
-            <th>Avaliador</th>
-            <td th:text="${laudo.avaliadorNome != null ? laudo.avaliadorNome : 'Não informado'}">-</td>
-            <th>CREF</th>
-            <td th:text="${laudo.avaliadorCref != null ? laudo.avaliadorCref : '-'}">-</td>
-        </tr>
-    </table>
-</div>
-
-<div class="hero avoid">
-    <table class="hero-table">
-        <tr>
-            <td class="hero-left">
-                <div class="hero-label">Resultado global</div>
-                <span class="hero-value" th:text="${laudo.valor != null ? laudo.valor : '-'}">-</span>
-                <span class="hero-unit" th:text="${laudo.unidade != null ? laudo.unidade : 'percentil médio'}">percentil médio</span>
-                <div class="hero-sub" th:text="${laudo.protocoloNome != null ? laudo.protocoloNome : 'Bateria de Fullerton'}">Bateria de Fullerton</div>
-            </td>
-            <td class="hero-right">
-                <div class="hero-label">Classificação</div>
-                <span class="badge"
-                      th:if="${laudo.visual != null}"
-                      th:style="|background:${laudo.visual.classificacaoCor}; color:${laudo.visual.classificacaoCor == '#f59e0b' ? '#0f172a' : '#ffffff'}|"
-                      th:text="${laudo.visual.classificacaoLegivel != null ? laudo.visual.classificacaoLegivel : laudo.classificacao}">-</span>
-                <div class="hero-context"
-                     th:text="|Bateria de Fullerton · ${laudo.visual != null and laudo.visual.clienteSexo != null ? laudo.visual.clienteSexo : '-'} · ${laudo.visual != null and laudo.visual.clienteIdade != null ? laudo.visual.clienteIdade : '-'}|">Bateria de Fullerton</div>
-            </td>
-        </tr>
-    </table>
-</div>
-
-<div class="section avoid" th:if="${laudo.visual != null and laudo.visual.funcional != null}">
-    <div class="section-title">Desempenho por teste</div>
-    <table class="tests">
+    <table class="meta-grid">
         <colgroup>
-            <col style="width: 46%;" />
-            <col style="width: 18%;" />
-            <col style="width: 21%;" />
-            <col style="width: 15%;" />
+            <col style="width: 40%;" />
+            <col style="width: 26%;" />
+            <col style="width: 34%;" />
         </colgroup>
-        <thead>
         <tr>
-            <th>Teste</th>
-            <th style="text-align: right;">Resultado</th>
-            <th>Status</th>
-            <th style="text-align: right;">Percentil</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="teste : ${laudo.visual.funcional.testes}">
-            <td class="name" th:text="${teste.nome}">Teste</td>
-            <td class="result">
-                <span th:text="${teste.valor != null ? teste.valor : '-'}">-</span>
-                <span class="unit" th:text="${teste.unidade}"></span>
-            </td>
-            <td class="status" th:style="|color:${teste.cor};|" th:text="${teste.status}">-</td>
-            <td class="percentile"
-                th:text="${teste.percentil != null ? 'Percentil ' + teste.percentil : 'Abaixo do percentil 5'}">-</td>
-        </tr>
-        <tr th:if="${#lists.isEmpty(laudo.visual.funcional.testes)}">
-            <td colspan="4">Nenhum teste registrado.</td>
-        </tr>
-        </tbody>
-    </table>
-</div>
-
-<div class="notes avoid"
-     th:if="${laudo.observacoes != null and !#strings.isEmpty(laudo.observacoes)}">
-    <strong>Observações:</strong>
-    <span th:text="${laudo.observacoes}">-</span>
-</div>
-
-<div class="verification avoid">
-    <div class="section-title">Autenticidade do laudo</div>
-    <table class="verification-table">
-        <tr>
-            <td class="qr-cell">
-                <img th:src="${laudo.qrDataUri}" width="84" height="84" alt="QR code de verificação" />
-            </td>
             <td>
-                <div class="verification-code" th:text="|Código: ${laudo.codigo}|">Código: -</div>
-                <div class="verification-url" th:text="${laudo.verificationUrl}">https://</div>
-                <div class="verification-signature" th:text="|Assinatura: ${laudo.assinatura}|">Assinatura: -</div>
-                <div class="verification-signature" th:text="|Emitido em: ${laudo.emitidoEm}|">Emitido em: -</div>
+                <div class="meta-label">Cliente</div>
+                <div class="meta-value client" th:text="${!#strings.isEmpty(laudo.clienteNome) ? laudo.clienteNome : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Nascimento</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.clienteNascimento) ? laudo.clienteNascimento : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Sexo / idade</div>
+                <div class="meta-value"
+                     th:text="${laudo.visual != null and (!#strings.isEmpty(laudo.visual.clienteSexo) or !#strings.isEmpty(laudo.visual.clienteIdade)) ? (!#strings.isEmpty(laudo.visual.clienteSexo) ? laudo.visual.clienteSexo : '-') + ' · ' + (!#strings.isEmpty(laudo.visual.clienteIdade) ? laudo.visual.clienteIdade : '-') : '-'}">-</div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="meta-label">Avaliador</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorNome) ? laudo.avaliadorNome : 'Não informado'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">CREF</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.avaliadorCref) ? laudo.avaliadorCref : '-'}">-</div>
+            </td>
+            <td class="meta-divided">
+                <div class="meta-label">Data da avaliação</div>
+                <div class="meta-value" th:text="${!#strings.isEmpty(laudo.dataAvaliacao) ? laudo.dataAvaliacao : '-'}">-</div>
             </td>
         </tr>
     </table>
-</div>
 
-<div class="footer">
-    Documento gerado pelo ProInsight. A autenticidade pode ser conferida pelo QR code ou pelo código acima.
-</div>
+    <table class="hero hero--solo">
+        <tr>
+            <td class="hero-main" style="width: 62%;">
+                <table class="hero-head">
+                    <tr>
+                        <td class="hero-label">Resultado global</td>
+                    </tr>
+                </table>
+                <div class="hero-value"><span th:if="${laudo.valor != null}" th:text="${laudo.valor}">56,4</span><span th:if="${laudo.valor == null}" class="hero-value-empty">Sem dados</span><span class="hero-unit" th:if="${laudo.valor != null and !#strings.isEmpty(laudo.unidade)}" th:text="${laudo.unidade}">-</span></div>
+                <div class="hero-sub"
+                     th:text="${!#strings.isEmpty(laudo.protocoloNome) ? 'Avaliação funcional · ' + laudo.protocoloNome : 'Avaliação funcional · Bateria de Fullerton'}">-</div>
+            </td>
+            <td class="hero-aside">
+                <div class="hero-label">Classificação</div>
+                <div class="hero-aside-value"
+                     th:text="${laudo.visual != null and !#strings.isEmpty(laudo.visual.classificacaoLegivel) ? laudo.visual.classificacaoLegivel : (!#strings.isEmpty(laudo.classificacao) ? laudo.classificacao : 'Não informada')}">-</div>
+                <div class="hero-sub"
+                     th:if="${laudo.visual != null and laudo.visual.funcional != null}">Média dos percentis dos testes aplicados</div>
+                <div class="hero-sub"
+                     th:if="${laudo.visual == null or laudo.visual.funcional == null}">Classificação do resultado principal</div>
+            </td>
+        </tr>
+    </table>
 
+    <div class="section avoid">
+        <table class="section-head">
+            <tr>
+                <td class="section-title">Desempenho por teste</td>
+                <td class="section-context"
+                    th:text="${laudo.visual == null or laudo.visual.funcional == null or #lists.isEmpty(laudo.visual.funcional.testes) ? 'Nenhum teste registrado' : #lists.size(laudo.visual.funcional.testes) + (#lists.size(laudo.visual.funcional.testes) == 1 ? ' teste avaliado' : ' testes avaliados')}">-</td>
+            </tr>
+        </table>
+        <div class="section-body"
+             th:if="${laudo.visual != null and laudo.visual.funcional != null and !#lists.isEmpty(laudo.visual.funcional.testes)}">
+            <table class="tests-table">
+                <colgroup>
+                    <col style="width: 10%;" />
+                    <col style="width: 39%;" />
+                    <col style="width: 15%;" />
+                    <col style="width: 22%;" />
+                    <col style="width: 14%;" />
+                </colgroup>
+                <thead>
+                <tr>
+                    <th></th>
+                    <th>Teste</th>
+                    <th class="num">Resultado</th>
+                    <th>Status</th>
+                    <th class="num">Percentil</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="teste, iter : ${laudo.visual.funcional.testes}"
+                    th:classappend="${iter.last} ? 'last' : null">
+                    <td class="test-avatar-cell">
+                        <img th:if="${!#strings.isEmpty(teste.avatarDataUri)}"
+                             class="test-avatar"
+                             th:src="${teste.avatarDataUri}"
+                             th:alt="|Ilustração do teste ${teste.nome}|"
+                             width="42" height="42" />
+                    </td>
+                    <td>
+                        <div class="test-name">
+                            <span class="test-index"
+                                  th:text="${iter.count < 10 ? '0' + iter.count : iter.count}">01</span><span th:text="${teste.nome}">Teste</span>
+                        </div>
+                    </td>
+                    <td class="test-result">
+                        <span th:text="${teste.valor != null ? teste.valor : '-'}">-</span><span class="unit"
+                              th:if="${!#strings.isEmpty(teste.unidade)}"
+                              th:text="${teste.unidade}"></span>
+                    </td>
+                    <td class="test-status" th:style="|color:${teste.cor};|" th:text="${teste.status}">-</td>
+                    <td class="test-percentile">
+                        <span th:if="${teste.percentil != null}">
+                            <span class="test-percentile-prefix">Percentil</span><span class="test-percentile-value"
+                                  th:text="${teste.percentil}">-</span>
+                        </span>
+                        <span class="test-percentile-low"
+                              th:if="${teste.percentil == null}">Abaixo do percentil 5</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="section-body"
+             th:if="${laudo.visual == null or laudo.visual.funcional == null or #lists.isEmpty(laudo.visual.funcional.testes)}">
+            <p class="panel-text">Nenhum teste registrado para esta avaliação.</p>
+        </div>
+    </div>
+
+    <div class="section avoid"
+         th:if="${laudo.visual != null and laudo.visual.funcional != null}">
+        <table class="section-head">
+            <tr>
+                <td class="section-title">Leitura do resultado</td>
+                <td class="section-context">Orientação técnica</td>
+            </tr>
+        </table>
+        <div class="section-body">
+            <div class="formula">Percentil médio = soma dos percentis dos testes ÷ número de testes avaliados</div>
+            <p class="panel-text">
+                A Bateria de Fullerton avalia força, resistência, flexibilidade, agilidade e equilíbrio
+                dinâmico de idosos por meio de testes padronizados. O percentil indica o desempenho em
+                relação a pessoas da mesma idade e sexo: quanto maior, melhor. Os resultados devem ser
+                interpretados em conjunto com a avaliação clínica e funcional do profissional responsável.
+            </p>
+        </div>
+    </div>
+
+    <table class="notes avoid" th:if="${!#strings.isEmpty(laudo.observacoes)}">
+        <tr>
+            <td class="notes-label">Observações</td>
+            <td class="notes-text" th:text="${laudo.observacoes}">-</td>
+        </tr>
+    </table>
+
+    <div class="doc-bottom">
+        <div th:replace="~{laudo/fragments :: authenticity(${laudo})}"></div>
+        <div th:replace="~{laudo/fragments :: footer}"></div>
+    </div>
+</div>
 </body>
 </html>

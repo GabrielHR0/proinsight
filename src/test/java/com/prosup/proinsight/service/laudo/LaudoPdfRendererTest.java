@@ -2,6 +2,7 @@ package com.prosup.proinsight.service.laudo;
 
 import com.prosup.proinsight.api.dto.response.LaudoPdfData;
 import com.prosup.proinsight.domain.enums.Sexo;
+import com.prosup.proinsight.domain.enums.TesteFuncionalTipo;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -895,25 +896,32 @@ class LaudoPdfRendererTest {
     }
 
     @Test
-    @DisplayName("renderiza o template Fullerton com desempenho por teste e sem regua")
+    @DisplayName("renderiza o template Fullerton com desempenho por teste, avatares e sem regua")
     void renderizaTemplateFullertonComTestes() throws Exception {
         SpringTemplateEngine templateEngine = templateEngine();
+        FuncionalAvatarProvider avatars = new FuncionalAvatarProvider();
 
         LaudoPdfData.Funcional funcional = new LaudoPdfData.Funcional(
             56.4,
             List.of(
                 new LaudoPdfData.Teste("Sentar e levantar da cadeira em 30 segundos", "18",
-                    "repetições", "Acima da média", ClassificacaoPalette.EXCELENTE, 80),
+                    "repetições", "Acima da média", ClassificacaoPalette.EXCELENTE, 80,
+                    avatars.dataUri(TesteFuncionalTipo.SENTAR_LEVANTAR_30S)),
                 new LaudoPdfData.Teste("Flexão de cotovelo em 30 segundos", "14",
-                    "repetições", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 62),
+                    "repetições", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 62,
+                    avatars.dataUri(TesteFuncionalTipo.FLEXAO_COTOVELO_30S)),
                 new LaudoPdfData.Teste("Marcha estacionária de 2 minutos", "96",
-                    "passos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 45),
+                    "passos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 45,
+                    avatars.dataUri(TesteFuncionalTipo.MARCHA_ESTACIONARIA_2MIN)),
                 new LaudoPdfData.Teste("Sentar e alcançar os pés", "-2",
-                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, 20),
+                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, 20,
+                    avatars.dataUri(TesteFuncionalTipo.SENTAR_ALCANCAR_PES)),
                 new LaudoPdfData.Teste("Alcançar as costas", "3",
-                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, null),
+                    "cm", "Abaixo da média", ClassificacaoPalette.RISCO, null,
+                    avatars.dataUri(TesteFuncionalTipo.ALCANCAR_COSTAS)),
                 new LaudoPdfData.Teste("Levantar e caminhar 2,5 metros", "6,4",
-                    "segundos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 75)
+                    "segundos", "Adequado para a idade", ClassificacaoPalette.NEUTRO, 75,
+                    avatars.dataUri(TesteFuncionalTipo.LEVANTAR_CAMINHAR_2M5))
             )
         );
         LaudoPdfData.Visual visual = new LaudoPdfData.Visual(
@@ -954,22 +962,107 @@ class LaudoPdfRendererTest {
         context.setVariable("laudo", dados);
         String html = templateEngine.process("laudo-fullerton", context);
 
-        assertThat(html).contains("Bateria de Fullerton", "Desempenho por teste",
-                "Sentar e levantar da cadeira em 30 segundos", "Alcançar as costas",
-                "Acima da média", "Abaixo da média", "Percentil 80",
-                "Abaixo do percentil 5", "6,4", "percentil médio", "56,4")
-            .doesNotContain("Régua de referência", "Frequência cardíaca durante o teste");
+        assertThat(bodyOf(html)).contains(
+                "Laudo de avaliação funcional",
+                "Bateria de Fullerton",
+                "Resultado global",
+                "percentil médio",
+                "56,4",
+                "Adequado para a idade",
+                "Média dos percentis dos testes aplicados",
+                "Desempenho por teste",
+                "6 testes avaliados",
+                "class=\"test-avatar\"",
+                "alt=\"Ilustração do teste Sentar e levantar da cadeira em 30 segundos\"",
+                "Sentar e levantar da cadeira em 30 segundos",
+                "Alcançar as costas",
+                "Acima da média",
+                "Abaixo da média",
+                "test-percentile-value\">80<",
+                "Abaixo do percentil 5",
+                "6,4",
+                "Leitura do resultado",
+                "Percentil médio = soma dos percentis",
+                "Observações",
+                "Bateria aplicada sem intercorrências",
+                "Autenticidade do laudo",
+                "Página 1 de 1"
+            )
+            .doesNotContain("Régua de referência", "Frequência cardíaca durante o teste",
+                "src=\"null\"", " th:");
+        assertThat(html).doesNotContain("@import", "fonts.googleapis");
+        assertThat(bodyOf(html).split("class=\"test-avatar\"", -1).length - 1).isEqualTo(6);
 
         byte[] pdf = new LaudoPdfRenderer().render(html);
+        gravarAmostra("laudo-fullerton", html, pdf);
 
         assertThat(pdf).isNotEmpty();
         assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
-        assertThat(pdf.length).isGreaterThan(6_000);
+        assertThat(pdf.length).isGreaterThan(10_000);
+        try (PDDocument documento = PDDocument.load(pdf)) {
+            assertThat(documento.getNumberOfPages()).isEqualTo(1);
+            assertThat(fontNames(documento))
+                .anyMatch(name -> name.contains("Inter"))
+                .anyMatch(name -> name.contains("SpaceGrotesk"))
+                .anyMatch(name -> name.contains("IBMPlexMono"));
+            assertThat(new PDFTextStripper().getText(documento))
+                .contains("Bateria de Fullerton", "56,4",
+                    "Documento gerado pelo ProInsight", "Página 1 de 1");
+        }
+    }
+
+    @Test
+    @DisplayName("renderiza o template Fullerton sem testes registrados")
+    void renderizaTemplateFullertonSemTestes() throws Exception {
+        LaudoPdfData dados = new LaudoPdfData(
+            "codigo-fullerton-vazio",
+            "Maria Silva",
+            "20/05/1958",
+            "15/11/2026",
+            "Bateria de Fullerton",
+            "Avaliação funcional do idoso",
+            null,
+            "percentil médio",
+            null,
+            List.of(),
+            null,
+            "Carlos Avaliador",
+            null,
+            "assinatura-teste",
+            "15/11/2026 10:00",
+            null,
+            "https://app.proinsight.test/v/codigo-fullerton-vazio",
+            null
+        );
+
+        Context context = new Context(Locale.forLanguageTag("pt-BR"));
+        context.setVariable("laudo", dados);
+        String html = templateEngine().process("laudo-fullerton", context);
+
+        assertThat(bodyOf(html)).contains(
+                "Bateria de Fullerton",
+                "Resultado global",
+                "Sem dados",
+                "Não informada",
+                "Classificação do resultado principal",
+                "Desempenho por teste",
+                "Nenhum teste registrado",
+                "Nenhum teste registrado para esta avaliação.",
+                "QR indisponível",
+                "Autenticidade do laudo",
+                "Página 1 de 1"
+            )
+            .doesNotContain("test-avatar", "Leitura do resultado", "Régua de referência",
+                "percentil médio", "src=\"null\"", " th:");
+
+        byte[] pdf = new LaudoPdfRenderer().render(html);
+
+        assertThat(new String(pdf, 0, 5)).isEqualTo("%PDF-");
         try (PDDocument documento = PDDocument.load(pdf)) {
             assertThat(documento.getNumberOfPages()).isEqualTo(1);
         }
 
-        gravarAmostra("laudo-fullerton", html, pdf);
+        gravarAmostra("laudo-fullerton-sem-testes", html, pdf);
     }
 
     private static String bodyOf(String html) {

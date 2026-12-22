@@ -44,17 +44,20 @@ public class LaudoVisualBuilder {
     private final ReferenciaClassificacaoService referenciaService;
     private final SvgChartRenderer charts;
     private final SilhouetteRenderer silhouettes;
+    private final FuncionalAvatarProvider functionalAvatars;
 
     public LaudoVisualBuilder(TabelaClassificacaoRepository tabelaRepository,
                               TabelaClassificacaoMapper tabelaMapper,
                               ReferenciaClassificacaoService referenciaService,
                               SvgChartRenderer charts,
-                              SilhouetteRenderer silhouettes) {
+                              SilhouetteRenderer silhouettes,
+                              FuncionalAvatarProvider functionalAvatars) {
         this.tabelaRepository = tabelaRepository;
         this.tabelaMapper = tabelaMapper;
         this.referenciaService = referenciaService;
         this.charts = charts;
         this.silhouettes = silhouettes;
+        this.functionalAvatars = functionalAvatars;
     }
 
     public LaudoPdfData.Visual construir(AvaliacaoFisicaDocument avaliacao,
@@ -127,7 +130,7 @@ public class LaudoVisualBuilder {
         );
     }
 
-    private static LaudoPdfData.Funcional funcional(MedicaoDocument medicao) {
+    private LaudoPdfData.Funcional funcional(MedicaoDocument medicao) {
         if (!(medicao instanceof MedicaoFuncionalDocument funcional)) {
             return null;
         }
@@ -147,7 +150,8 @@ public class LaudoVisualBuilder {
                 tipo.getUnidade(),
                 statusPercentil(percentilNumerico),
                 corPercentil(percentilNumerico),
-                percentil
+                percentil,
+                functionalAvatars.dataUri(tipo)
             ));
         }
         if (testes.isEmpty()) {
