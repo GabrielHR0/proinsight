@@ -6,6 +6,7 @@
     <style th:replace="~{laudo/fragments :: styles}"></style>
 </head>
 <body>
+<div th:replace="~{laudo/fragments :: footer}"></div>
 <div class="doc-page">
     <div th:replace="~{laudo/fragments :: masthead(${laudo})}"></div>
 
@@ -48,6 +49,8 @@
         </tr>
     </table>
 
+    <div th:replace="~{laudo/fragments :: tabelaReferencia(${laudo})}"></div>
+
     <table class="hero hero--solo">
         <tr>
             <td class="hero-main" style="width: 62%;">
@@ -74,43 +77,6 @@
         </tr>
     </table>
 
-    <div class="section avoid"
-         th:if="${laudo.visual != null and laudo.visual.referencia != null and laudo.visual.referencia.faixas != null and !#lists.isEmpty(laudo.visual.referencia.faixas)}">
-        <table class="section-head">
-            <tr>
-                <td class="section-title">Régua de referência</td>
-                <td class="section-context" th:text="${laudo.visual.referencia.contexto}"></td>
-            </tr>
-        </table>
-        <div class="gauge-wrap">
-            <div class="gauge-pointer"
-                 th:if="${laudo.visual.referencia.marcador != null and laudo.visual.referencia.max != null and laudo.visual.referencia.min != null and laudo.visual.referencia.max > laudo.visual.referencia.min}"
-                 th:style="|left:${#numbers.formatDecimal((laudo.visual.referencia.marcador - laudo.visual.referencia.min) / (laudo.visual.referencia.max - laudo.visual.referencia.min) * 100, 1, 2, 'POINT')}%|">
-                <div class="gauge-pointer-value"
-                     th:text="|${laudo.visual.referencia.marcador == T(java.lang.Math).rint(laudo.visual.referencia.marcador) ? #numbers.formatInteger(laudo.visual.referencia.marcador, 1, 'POINT') : #numbers.formatDecimal(laudo.visual.referencia.marcador, 1, 1)} ${laudo.visual.referencia.unidade}|">-</div>
-                <div class="gauge-pointer-pin"></div>
-            </div>
-            <table class="gauge">
-                <tr>
-                    <td th:each="faixa : ${laudo.visual.referencia.faixas}"
-                        th:classappend="${faixa.atual} ? 'gauge-current' : 'gauge-idle'"
-                        th:text="${faixa.rotulo}">-</td>
-                </tr>
-            </table>
-        </div>
-        <table class="gauge-legend">
-            <tr>
-                <td th:each="faixa : ${laudo.visual.referencia.faixas}"
-                    th:classappend="${faixa.atual} ? 'current' : ''">
-                    <span class="swatch" th:style="|background:${faixa.cor}|"></span>
-                    <span class="legend-label" th:text="${faixa.rotulo}">-</span>
-                    <span class="legend-range"
-                          th:text="|${#numbers.formatInteger(faixa.min, 1, 'POINT')}–${#numbers.formatInteger(faixa.max, 1, 'POINT')} ${laudo.visual.referencia.unidade}|">-</span>
-                </td>
-            </tr>
-        </table>
-    </div>
-
     <div class="section avoid" th:if="${laudo.visual != null and laudo.visual.graficoFcSvg != null}">
         <table class="section-head">
             <tr>
@@ -121,7 +87,7 @@
         <div class="section-body chart-svg" th:utext="${laudo.visual.graficoFcSvg}">-</div>
     </div>
 
-    <div class="section avoid">
+    <div class="section">
         <table class="section-head">
             <tr>
                 <td class="section-title">Carga final e medidas registradas</td>
@@ -175,7 +141,6 @@
 
     <div class="doc-bottom">
         <div th:replace="~{laudo/fragments :: authenticity(${laudo})}"></div>
-        <div th:replace="~{laudo/fragments :: footer}"></div>
     </div>
 </div>
 </body>

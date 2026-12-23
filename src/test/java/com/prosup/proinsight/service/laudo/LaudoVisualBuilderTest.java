@@ -5,8 +5,13 @@ import com.prosup.proinsight.api.dto.response.NivelReferenciaResponse;
 import com.prosup.proinsight.api.dto.response.ReferenciaClassificacaoResponse;
 import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.Sexo;
+import com.prosup.proinsight.domain.enums.TipoLimite;
 import com.prosup.proinsight.domain.model.TabelaClassificacao;
 import com.prosup.proinsight.domain.model.composite.Component;
+import com.prosup.proinsight.domain.model.composite.classes.NivelVo2Max;
+import com.prosup.proinsight.domain.model.composite.tabelas.TabelaClassificacaoGenerica;
+import com.prosup.proinsight.domain.model.composite.tabelas.TabelaIdade;
+import com.prosup.proinsight.domain.model.composite.tabelas.TabelaSexo;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
@@ -100,6 +105,98 @@ class LaudoVisualBuilderTest {
             .singleElement()
             .extracting(LaudoPdfData.Faixa::rotulo)
             .isEqualTo("Bom");
+
+        LaudoPdfData.Tabela tabelaVisual = visual.referencia().tabela();
+        assertThat(tabelaVisual).isNotNull();
+        assertThat(tabelaVisual.flat()).isFalse();
+        assertThat(tabelaVisual.colunas()).containsExactly(
+            "Idade", "Muito ruim", "Ruim", "Médio", "Bom", "Excelente");
+        assertThat(tabelaVisual.linhas()).singleElement().satisfies(linha -> {
+            assertThat(linha.atual()).isTrue();
+            assertThat(linha.celulas()).extracting(LaudoPdfData.Celula::valor)
+                .containsExactly("30–39 anos", "≤ 1.600", "1.600–2.200", "2.200–2.400",
+                    "2.400–2.800", "≥ 2.800");
+            assertThat(linha.celulas().get(4).atual()).isTrue();
+            assertThat(linha.celulas().get(4).cor()).isEqualTo(ClassificacaoPalette.BOM);
+            assertThat(linha.celulas().get(4).corTexto()).isEqualTo("#ffffff");
+        });
+
+        assertThat(visual.graficoFcSvg()).contains("viewBox=\"0 0 1000 310\"");
+    }
+
+    @Test
+    @DisplayName("monta tabela completa por sexo e faixa etaria a partir da arvore de classificacao")
+    void montaTabelaCompletaPorSexoEFaixaEtaria() {
+        TabelaClassificacaoGenerica raiz = new TabelaClassificacaoGenerica();
+
+        TabelaSexo feminino = new TabelaSexo(Sexo.FEMININO);
+        TabelaIdade femininoJovem = new TabelaIdade(18, 29);
+        femininoJovem.add(new NivelVo2Max("FEMININO_JOVEM", 0.0, 10.0));
+        feminino.add(femininoJovem);
+        raiz.add(feminino);
+
+        TabelaSexo masculino = new TabelaSexo(Sexo.MASCULINO);
+        TabelaIdade masculinoJovem = new TabelaIdade(18, 29);
+        masculinoJovem.add(new NivelVo2Max("MUITO_RUIM", null, 30.0,
+            TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        masculinoJovem.add(new NivelVo2Max("MEDIO", 30.0, 35.0,
+            TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        masculinoJovem.add(new NivelVo2Max("BOM", 35.0, null,
+            TipoLimite.INCLUSIVO, TipoLimite.INCLUSIVO));
+        masculino.add(masculinoJovem);
+
+        TabelaIdade masculinoAdulto = new TabelaIdade(30, 39);
+        masculinoAdulto.add(new NivelVo2Max("BOM", 36.0, null,
+            TipoLimite.INCLUSIVO, TipoLimite.INCLUSIVO));
+        masculinoAdulto.add(new NivelVo2Max("MEDIO", 32.0, 36.0,
+            TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        masculinoAdulto.add(new NivelVo2Max("MUITO_RUIM", null, 32.0,
+            TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        masculino.add(masculinoAdulto);
+        raiz.add(masculino);
+
+        TabelaClassificacao tabela = new TabelaClassificacao("tabela_composta", "Composta", raiz);
+        TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();
+        documento.setId("tabela_composta");
+        when(tabelaRepository.findById("classificacao_cooper_12min")).thenReturn(Optional.of(documento));
+        when(tabelaMapper.toDomain(documento)).thenReturn(tabela);
+        when(referenciaService.extrair(eq(raiz), eq(Sexo.MASCULINO), any()))
+            .thenReturn(new ReferenciaClassificacaoResponse(
+                "MASCULINO", 30, 39, List.of(
+                    new NivelReferenciaResponse("MUITO_RUIM", "Muito ruim", null, 32.0, null, "EXCLUSIVO"),
+                    new NivelReferenciaResponse("MEDIO", "Médio", 32.0, 36.0, "INCLUSIVO", "EXCLUSIVO"),
+                    new NivelReferenciaResponse("BOM", "Bom", 36.0, null, "INCLUSIVO", null)
+                )
+            ));
+
+        MedicaoVo2MaxDocument medicao = medicao();
+        medicao.setDistanciaMetros(40);
+
+        LaudoPdfData.Visual visual = builder.construir(
+            avaliacao(), cliente(), protocolo(), medicao);
+
+        LaudoPdfData.Tabela resultado = visual.referencia().tabela();
+        assertThat(resultado).isNotNull();
+        assertThat(resultado.flat()).isFalse();
+        assertThat(resultado.colunas()).containsExactly(
+            "Idade", "Muito ruim", "Médio", "Bom");
+        assertThat(resultado.linhas()).hasSize(2);
+        assertThat(resultado.linhas().get(0).atual()).isFalse();
+        assertThat(resultado.linhas().get(0).celulas())
+            .extracting(LaudoPdfData.Celula::valor)
+            .containsExactly("18–29 anos", "< 30", "30–35", "≥ 35");
+        assertThat(resultado.linhas().get(1).atual()).isTrue();
+        assertThat(resultado.linhas().get(1).celulas())
+            .extracting(LaudoPdfData.Celula::valor)
+            .containsExactly("30–39 anos", "< 32", "32–36", "≥ 36");
+        assertThat(resultado.linhas().get(1).celulas())
+            .filteredOn(LaudoPdfData.Celula::atual)
+            .singleElement()
+            .satisfies(celula -> {
+                assertThat(celula.valor()).isEqualTo("≥ 36");
+                assertThat(celula.cor()).isEqualTo(ClassificacaoPalette.BOM);
+                assertThat(celula.corTexto()).isEqualTo("#ffffff");
+            });
     }
 
     @Test
@@ -218,6 +315,23 @@ class LaudoVisualBuilderTest {
             .singleElement()
             .extracting(LaudoPdfData.Faixa::rotulo)
             .isEqualTo("Sobrepeso");
+
+        LaudoPdfData.Tabela tabelaVisual = visual.referencia().tabela();
+        assertThat(tabelaVisual).isNotNull();
+        assertThat(tabelaVisual.flat()).isTrue();
+        assertThat(tabelaVisual.colunas()).containsExactly("Classificação", "Faixa (kg/m²)");
+        assertThat(tabelaVisual.linhas()).hasSize(6);
+        assertThat(tabelaVisual.linhas().get(0).celulas())
+            .extracting(LaudoPdfData.Celula::valor)
+            .containsExactly("Abaixo do peso", "< 18,5");
+        assertThat(tabelaVisual.linhas().get(5).celulas())
+            .extracting(LaudoPdfData.Celula::valor)
+            .containsExactly("Obesidade III", "≥ 40");
+        assertThat(tabelaVisual.linhas().get(2).atual()).isTrue();
+        assertThat(tabelaVisual.linhas().get(2).celulas().get(0).atual()).isTrue();
+        assertThat(tabelaVisual.linhas().get(2).celulas().get(0).cor())
+            .isEqualTo(ClassificacaoPalette.ATENCAO);
+        assertThat(tabelaVisual.linhas().get(2).celulas().get(0).corTexto()).isEqualTo("#0f172a");
     }
 
     @Test
@@ -273,6 +387,19 @@ class LaudoVisualBuilderTest {
         assertThat(visual.composicao().percentualMagra()).isCloseTo(71.5, within(0.1));
         assertThat(visual.composicao().percentualGorda()).isCloseTo(28.4, within(0.1));
         assertThat(visual.composicao().imc()).isCloseTo(25.05, within(0.01));
+        assertThat(visual.composicao().graficoComposicaoSvg())
+            .contains("<svg", "Composição corporal", "71,5%", "MASSA MAGRA");
+        assertThat(visual.referencia().tabela()).isNotNull();
+        assertThat(visual.referencia().tabela().flat()).isFalse();
+        assertThat(visual.referencia().tabela().colunas()).containsExactly(
+            "Idade", "Atleta", "Excelente", "Bom", "Médio", "Abaixo da média", "Risco");
+        assertThat(visual.referencia().tabela().linhas()).singleElement().satisfies(linha -> {
+            assertThat(linha.atual()).isTrue();
+            assertThat(linha.celulas()).extracting(LaudoPdfData.Celula::valor)
+                .containsExactly("30–39 anos", "2–11,3", "11,3–13,8", "13,8–17,4",
+                    "17,4–20,4", "20,4–24,1", "≥ 24,1");
+            assertThat(linha.celulas().get(3).atual()).isTrue();
+        });
         assertThat(visual.silhueta()).isNotNull();
         assertThat(visual.silhueta().frenteSvg()).contains("<svg", "Silhueta frontal");
         assertThat(visual.silhueta().costasSvg()).contains("<svg", "Silhueta dorsal");
@@ -326,6 +453,9 @@ class LaudoVisualBuilderTest {
         assertThat(visual.funcional().testes().get(0).status()).isEqualTo("Acima da média");
         assertThat(visual.funcional().testes().get(0).cor()).isEqualTo(ClassificacaoPalette.EXCELENTE);
         assertThat(visual.funcional().testes().get(0).percentil()).isEqualTo(80);
+        assertThat(visual.funcional().testes().get(0).apelido()).isEqualTo("Sentar e levantar 30s");
+        assertThat(visual.funcional().graficoPercentisSvg())
+            .contains("<svg", "Percentis por teste funcional", "P80", "Abaixo do P5");
         assertThat(visual.funcional().testes())
             .allSatisfy(teste -> assertThat(teste.avatarDataUri())
                 .startsWith("data:image/png;base64,"));

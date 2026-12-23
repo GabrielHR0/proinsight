@@ -216,6 +216,172 @@ public class SvgChartRenderer {
         return svg.toString();
     }
 
+    public String barrasPercentil(List<LaudoPdfData.Teste> testesBrutos) {
+        if (testesBrutos == null || testesBrutos.isEmpty()) {
+            return null;
+        }
+        List<LaudoPdfData.Teste> testes = testesBrutos.stream()
+            .filter(java.util.Objects::nonNull)
+            .toList();
+        if (testes.isEmpty() || testes.stream().noneMatch(teste -> teste.percentil() != null)) {
+            return null;
+        }
+
+        int larguraPlot = 560;
+        int xPlot = 320;
+        int xValor = 900;
+        int alturaLinha = 32;
+        int yInicio = 18;
+        int altura = yInicio + testes.size() * alturaLinha + 28;
+
+        StringBuilder svg = new StringBuilder(4096);
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"690\" height=\"")
+            .append(n(690.0 * altura / LARGURA_GRAFICO))
+            .append("\" viewBox=\"0 0 ").append(LARGURA_GRAFICO).append(' ').append(altura)
+            .append("\" role=\"img\" aria-label=\"Gráfico de percentis por teste funcional\"")
+            .append(" font-family=\"Helvetica, Arial, sans-serif\">");
+        svg.append("<title>Percentis por teste funcional</title>");
+        svg.append("<rect x=\"0\" y=\"0\" width=\"").append(LARGURA_GRAFICO).append("\" height=\"")
+            .append(altura).append("\" fill=\"#ffffff\"/>");
+
+        int yEixo = yInicio + testes.size() * alturaLinha + 2;
+        for (int tick = 0; tick <= 100; tick += 25) {
+            double x = xPlot + larguraPlot * (tick / 100.0);
+            svg.append("<line x1=\"").append(n(x)).append("\" y1=\"").append(yInicio - 4)
+                .append("\" x2=\"").append(n(x)).append("\" y2=\"").append(yEixo)
+                .append("\" stroke=\"#E1EAE6\" stroke-width=\"1\" stroke-dasharray=\"4 6\"/>");
+            svg.append("<text x=\"").append(n(x)).append("\" y=\"").append(yEixo + 18)
+                .append("\" text-anchor=\"middle\" font-size=\"13\" fill=\"#657A72\">")
+                .append(tick).append("</text>");
+        }
+        svg.append("<text x=\"").append(xPlot - 16).append("\" y=\"").append(yEixo + 18)
+            .append("\" text-anchor=\"end\" font-size=\"13\" fill=\"#657A72\">percentil</text>");
+
+        int indice = 0;
+        for (LaudoPdfData.Teste teste : testes) {
+            int y = yInicio + indice * alturaLinha;
+            double yBarra = y + 5;
+            String rotulo = teste.apelido() != null && !teste.apelido().isBlank()
+                ? teste.apelido()
+                : teste.nome();
+            String cor = teste.cor() != null && !teste.cor().isBlank()
+                ? teste.cor()
+                : ClassificacaoPalette.NEUTRO;
+
+            svg.append("<text x=\"0\" y=\"").append(n(yBarra + 14))
+                .append("\" font-size=\"15\" fill=\"#243A34\">")
+                .append(esc(rotulo)).append("</text>");
+            svg.append("<rect x=\"").append(xPlot).append("\" y=\"").append(n(yBarra))
+                .append("\" width=\"").append(larguraPlot).append("\" height=\"18\" rx=\"4\" fill=\"#EDF3F0\"/>");
+            if (teste.percentil() != null) {
+                int percentil = Math.max(0, Math.min(100, teste.percentil()));
+                double largura = Math.max(percentil > 0 ? 4 : 0, larguraPlot * (percentil / 100.0));
+                if (largura > 0) {
+                    svg.append("<rect x=\"").append(xPlot).append("\" y=\"").append(n(yBarra))
+                        .append("\" width=\"").append(n(largura))
+                        .append("\" height=\"18\" rx=\"4\" fill=\"").append(cor).append("\"/>");
+                }
+                svg.append("<text x=\"").append(xValor).append("\" y=\"").append(n(yBarra + 14))
+                    .append("\" font-size=\"15\" font-weight=\"bold\" fill=\"#0B1F1A\">P")
+                    .append(percentil).append("</text>");
+            } else {
+                svg.append("<text x=\"").append(xPlot).append("\" y=\"").append(n(yBarra + 14))
+                    .append("\" font-size=\"14\" font-weight=\"bold\" fill=\"").append(cor).append("\">")
+                    .append("Abaixo do P5</text>");
+            }
+            indice++;
+        }
+
+        svg.append("<line x1=\"").append(xPlot).append("\" y1=\"").append(yEixo)
+            .append("\" x2=\"").append(xPlot + larguraPlot).append("\" y2=\"").append(yEixo)
+            .append("\" stroke=\"#B7C7C1\" stroke-width=\"1\"/>");
+        svg.append("</svg>");
+        return svg.toString();
+    }
+
+    public String donutComposicao(Double percentualMagra, Double percentualGorda) {
+        Double magra = percentualMagra;
+        Double gorda = percentualGorda;
+        if (magra == null && gorda == null) {
+            return null;
+        }
+        if (magra == null) {
+            magra = 100.0 - gorda;
+        }
+        if (gorda == null) {
+            gorda = 100.0 - magra;
+        }
+        double soma = Math.max(0.0, magra) + Math.max(0.0, gorda);
+        if (soma <= 0.0) {
+            return null;
+        }
+        double fracaoMagra = Math.max(0.0, magra) / soma;
+        double fracaoGorda = Math.max(0.0, gorda) / soma;
+
+        int viewBox = 320;
+        double centro = viewBox / 2.0;
+        double raio = 122.0;
+        double espessura = 44.0;
+
+        StringBuilder svg = new StringBuilder(2048);
+        svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"132\" height=\"132\" viewBox=\"0 0 ")
+            .append(viewBox).append(' ').append(viewBox)
+            .append("\" role=\"img\" aria-label=\"Composição corporal: ")
+            .append(esc(formatarPercentual(magra))).append(" de massa magra e ")
+            .append(esc(formatarPercentual(gorda))).append(" de massa gorda\"")
+            .append(" font-family=\"Helvetica, Arial, sans-serif\">");
+        svg.append("<title>Composição corporal</title>");
+        svg.append("<circle cx=\"").append(n(centro)).append("\" cy=\"").append(n(centro))
+            .append("\" r=\"").append(n(raio)).append("\" fill=\"none\" stroke=\"#EAF1EE\" stroke-width=\"")
+            .append(n(espessura)).append("\"/>");
+        if (fracaoMagra > 0 && fracaoGorda > 0) {
+            double anguloMagra = 360.0 * fracaoMagra;
+            svg.append(arcoDonut(centro, raio, 0.0, anguloMagra, "#047857", espessura));
+            svg.append(arcoDonut(centro, raio, anguloMagra, 360.0, "#C58A2D", espessura));
+        } else if (fracaoMagra > 0) {
+            svg.append("<circle cx=\"").append(n(centro)).append("\" cy=\"").append(n(centro))
+                .append("\" r=\"").append(n(raio)).append("\" fill=\"none\" stroke=\"#047857\" stroke-width=\"")
+                .append(n(espessura)).append("\"/>");
+        } else {
+            svg.append("<circle cx=\"").append(n(centro)).append("\" cy=\"").append(n(centro))
+                .append("\" r=\"").append(n(raio)).append("\" fill=\"none\" stroke=\"#C58A2D\" stroke-width=\"")
+                .append(n(espessura)).append("\"/>");
+        }
+        svg.append("<text x=\"").append(n(centro)).append("\" y=\"168\" text-anchor=\"middle\" ")
+            .append("font-size=\"52\" font-weight=\"bold\" fill=\"#0B1F1A\">")
+            .append(esc(formatarPercentual(magra))).append("</text>");
+        svg.append("<text x=\"").append(n(centro)).append("\" y=\"198\" text-anchor=\"middle\" ")
+            .append("font-size=\"17\" font-weight=\"bold\" letter-spacing=\"0.6\" fill=\"#657A72\">")
+            .append("MASSA MAGRA</text>");
+        svg.append("</svg>");
+        return svg.toString();
+    }
+
+    private static String arcoDonut(double centro, double raio, double inicioGraus, double fimGraus,
+                                    String cor, double espessura) {
+        double inicio = Math.toRadians(inicioGraus - 90.0);
+        double fim = Math.toRadians(fimGraus - 90.0);
+        double x1 = centro + raio * Math.cos(inicio);
+        double y1 = centro + raio * Math.sin(inicio);
+        double x2 = centro + raio * Math.cos(fim);
+        double y2 = centro + raio * Math.sin(fim);
+        int grandeArco = (fimGraus - inicioGraus) > 180.0 ? 1 : 0;
+        return "<path d=\"M " + n(x1) + ' ' + n(y1) + " A " + n(raio) + ' ' + n(raio)
+            + " 0 " + grandeArco + " 1 " + n(x2) + ' ' + n(y2)
+            + "\" fill=\"none\" stroke=\"" + cor + "\" stroke-width=\"" + n(espessura)
+            + "\" stroke-linecap=\"butt\"/>";
+    }
+
+    private static String formatarPercentual(Double valor) {
+        if (valor == null) {
+            return "";
+        }
+        if (Math.abs(valor - Math.rint(valor)) < 0.05) {
+            return String.format(PT_BR, "%.0f%%", valor);
+        }
+        return String.format(PT_BR, "%.1f%%", valor);
+    }
+
     private static double escala(double valor, double min, double max, double largura) {
         return REGUA_INSET + (valor - min) / (max - min) * largura;
     }

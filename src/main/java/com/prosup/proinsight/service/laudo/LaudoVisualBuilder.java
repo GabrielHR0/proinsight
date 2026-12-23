@@ -151,15 +151,18 @@ public class LaudoVisualBuilder {
                 statusPercentil(percentilNumerico),
                 corPercentil(percentilNumerico),
                 percentil,
-                functionalAvatars.dataUri(tipo)
+                functionalAvatars.dataUri(tipo),
+                tipo.getNomeCurto()
             ));
         }
         if (testes.isEmpty()) {
             return null;
         }
+        List<LaudoPdfData.Teste> listaTestes = List.copyOf(testes);
         return new LaudoPdfData.Funcional(
             LaudoService.mediaPercentis(funcional),
-            List.copyOf(testes)
+            listaTestes,
+            charts.barrasPercentil(listaTestes)
         );
     }
 
@@ -290,6 +293,14 @@ public class LaudoVisualBuilder {
         if (faixas.isEmpty()) {
             return null;
         }
+        List<LaudoPdfData.Faixa> faixasImutaveis = List.copyOf(faixas);
+        LaudoPdfData.Tabela tabelaReferencia = LaudoReferenciaTableBuilder.construir(
+            tabela.getRaiz(),
+            sexo,
+            idade,
+            resolvida,
+            faixasImutaveis
+        );
         return new LaudoPdfData.Referencia(
             titulo(tipo),
             unidade(tipo, protocolo),
@@ -297,11 +308,12 @@ public class LaudoVisualBuilder {
             marcador,
             min,
             max,
-            List.copyOf(faixas)
+            faixasImutaveis,
+            tabelaReferencia
         );
     }
 
-    private static LaudoPdfData.Composicao composicao(MedicaoDocument medicao) {
+    private LaudoPdfData.Composicao composicao(MedicaoDocument medicao) {
         if (!(medicao instanceof MedicaoBioimpedanciaDocument bio)) {
             return null;
         }
@@ -332,7 +344,8 @@ public class LaudoVisualBuilder {
             bio.getAguaCorporalPercentual(),
             bio.getGorduraVisceral(),
             bio.getTmbKcal(),
-            bio.getIdadeMetabolica()
+            bio.getIdadeMetabolica(),
+            charts.donutComposicao(percentualMagra, percentualGorda)
         );
     }
 

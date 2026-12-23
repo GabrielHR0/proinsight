@@ -9,7 +9,11 @@
 <style th:fragment="styles">
 @page {
     size: A4;
-    margin: 12mm 14mm;
+    margin: 12mm 14mm 16mm 14mm;
+    @bottom-center {
+        content: element(doc-footer);
+        vertical-align: top;
+    }
 }
 
 * {
@@ -35,32 +39,21 @@ table {
 }
 
 .doc-page {
-    position: relative;
     width: 182mm;
-    height: 273mm;
 }
 
 .doc-bottom {
-    bottom: 1mm;
-    left: 0;
-    position: absolute;
-    right: 0;
+    margin-top: 8pt;
+    page-break-inside: avoid;
 }
 
 .doc-bottom .section {
     margin-top: 0;
 }
 
-.doc-bottom .doc-footer {
-    margin-top: 5mm;
-    position: static;
-}
-
 .doc-footer {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: running(doc-footer);
+    width: 100%;
     border-top: 0.5pt solid #D5E1DC;
     padding-top: 4pt;
     color: #60736C;
@@ -81,6 +74,10 @@ table {
     font-size: 6.1pt;
     text-align: right;
     white-space: nowrap;
+}
+
+.doc-footer .page-number::before {
+    content: "Página " counter(page) " de " counter(pages);
 }
 
 .masthead-top {
@@ -370,12 +367,12 @@ table {
 
 .section {
     margin-top: 8pt;
-    page-break-inside: avoid;
 }
 
 .section-head {
     width: 100%;
     border-bottom: 0.75pt solid #0B1F1A;
+    page-break-after: avoid;
     table-layout: auto;
 }
 
@@ -578,6 +575,132 @@ table {
     display: block;
 }
 
+.ref-table {
+    width: 100%;
+    margin-top: 5pt;
+    table-layout: fixed;
+    -fs-table-paginate: paginate;
+    border-collapse: collapse;
+}
+
+.ref-table tr {
+    page-break-inside: avoid;
+}
+
+.ref-table th {
+    background: #F2F7F5;
+    border-bottom: 0.75pt solid #0B1F1A;
+    color: #0B1F1A;
+    font-family: 'IBM Plex Mono', 'Courier New', monospace;
+    font-size: 5.7pt;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    line-height: 1.2;
+    padding: 4.5pt 4pt;
+    text-align: center;
+    text-transform: uppercase;
+    vertical-align: bottom;
+}
+
+.ref-table th:first-child {
+    width: 16%;
+}
+
+.ref-table td {
+    border-bottom: 0.5pt solid #E1EAE6;
+    border-left: 0.5pt solid #EDF3F0;
+    color: #364B44;
+    font-size: 6.8pt;
+    line-height: 1.25;
+    padding: 5.5pt 4pt;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.ref-table td:first-child {
+    border-left: 0;
+    color: #0B1F1A;
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-size: 7pt;
+    font-weight: 600;
+    padding-left: 7pt;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ref-table tr.ref-row-current td {
+    background-color: #F7FAF8;
+}
+
+.ref-table tr.ref-row-current td:first-child {
+    color: #047857;
+    font-weight: 700;
+}
+
+.ref-table td.ref-cell-current {
+    font-family: 'Space Grotesk', Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ref-table--flat th:first-child {
+    width: 44%;
+}
+
+.ref-table--flat th,
+.ref-table--flat td {
+    text-align: left;
+    padding-left: 8pt;
+}
+
+.ref-table--flat td:first-child {
+    font-size: 7.4pt;
+}
+
+.ref-note {
+    color: #657A72;
+    font-size: 6pt;
+    line-height: 1.35;
+    margin-top: 4pt;
+}
+
+.ref-note-swatch {
+    display: inline-block;
+    height: 5pt;
+    margin-right: 4pt;
+    vertical-align: -0.5pt;
+    width: 5pt;
+}
+
+.comp-donut-layout {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.comp-donut-layout td {
+    padding: 0;
+    vertical-align: middle;
+}
+
+.comp-donut-layout td.comp-donut-chart {
+    padding-right: 9pt;
+    width: 112px;
+}
+
+.comp-donut-chart svg {
+    display: block;
+    height: 104px;
+    width: 104px;
+}
+
+.comp-legend-side {
+    margin-top: 0;
+}
+
+.comp-legend-side td {
+    padding: 3pt 0;
+}
+
 .split {
     width: 100%;
     table-layout: fixed;
@@ -600,6 +723,7 @@ table {
     width: 100%;
     border-bottom: 0.75pt solid #0B1F1A;
     margin-bottom: 5pt;
+    page-break-after: avoid;
     table-layout: auto;
 }
 
@@ -615,6 +739,11 @@ table {
 .measures {
     width: 100%;
     table-layout: fixed;
+    -fs-table-paginate: paginate;
+}
+
+.measures tr {
+    page-break-inside: avoid;
 }
 
 .measures th {
@@ -806,7 +935,7 @@ table {
 
 .notes td {
     padding: 0;
-    vertical-align: middle;
+    vertical-align: top;
 }
 
 .notes-label {
@@ -923,6 +1052,41 @@ table {
     </tr>
 </table>
 
+<div th:fragment="tabelaReferencia(laudo)" class="section avoid"
+     th:if="${laudo.visual != null and laudo.visual.referencia != null and laudo.visual.referencia.tabela != null}">
+    <table class="section-head">
+        <tr>
+            <td class="section-title">Tabela de classificação</td>
+            <td class="section-context"
+                th:text="|${laudo.visual.referencia.contexto}${!#strings.isEmpty(laudo.visual.referencia.unidade) ? ' · Valores em ' + laudo.visual.referencia.unidade : ''}|">-</td>
+        </tr>
+    </table>
+    <table class="ref-table"
+           th:classappend="${laudo.visual.referencia.tabela.flat} ? 'ref-table--flat' : null">
+        <thead>
+        <tr>
+            <th th:each="coluna : ${laudo.visual.referencia.tabela.colunas}"
+                th:text="${coluna}">-</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="linha : ${laudo.visual.referencia.tabela.linhas}"
+            th:classappend="${linha.atual} ? 'ref-row-current' : null">
+            <td th:each="celula, iter : ${linha.celulas}"
+                th:class="${iter.first ? (celula.atual ? 'ref-label ref-cell-current' : 'ref-label') : (celula.atual ? 'ref-cell ref-cell-current' : 'ref-cell')}"
+                th:style="${celula.atual and celula.cor != null} ? |background-color:${celula.cor};color:${celula.corTexto != null ? celula.corTexto : '#FFFFFF'};| : null"
+                th:text="${celula.valor}">-</td>
+        </tr>
+        </tbody>
+    </table>
+    <div class="ref-note" th:if="${laudo.visual.referencia.faixas != null}">
+        <span th:each="faixa : ${laudo.visual.referencia.faixas}" th:if="${faixa.atual}">
+            <span class="ref-note-swatch" th:style="|background-color:${faixa.cor};|"></span>
+            <span th:text="|Célula destacada: ${faixa.rotulo} (resultado do cliente)|">-</span>
+        </span>
+    </div>
+</div>
+
 <div th:fragment="authenticity(laudo)" class="section avoid">
     <table class="section-head">
         <tr>
@@ -962,7 +1126,7 @@ table {
     <table>
         <tr>
             <td>Documento gerado pelo ProInsight · Laudo técnico emitido eletronicamente.</td>
-            <td class="page-number">Página 1 de 1</td>
+            <td class="page-number"></td>
         </tr>
     </table>
 </div>

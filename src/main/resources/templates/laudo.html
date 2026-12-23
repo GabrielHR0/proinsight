@@ -6,6 +6,7 @@
     <style th:replace="~{laudo/fragments :: styles}"></style>
 </head>
 <body>
+<div th:replace="~{laudo/fragments :: footer}"></div>
 <div class="doc-page">
     <div th:replace="~{laudo/fragments :: masthead(${laudo})}"></div>
 
@@ -48,6 +49,8 @@
         </tr>
     </table>
 
+    <div th:replace="~{laudo/fragments :: tabelaReferencia(${laudo})}"></div>
+
     <table class="hero hero--solo">
         <tr>
             <td class="hero-main" style="width: 62%;">
@@ -70,7 +73,7 @@
         </tr>
     </table>
 
-    <div class="section avoid">
+    <div class="section">
         <table class="section-head">
             <tr>
                 <td class="section-title">Medidas registradas</td>
@@ -112,7 +115,6 @@
 
     <div class="doc-bottom">
         <div th:replace="~{laudo/fragments :: authenticity(${laudo})}"></div>
-        <div th:replace="~{laudo/fragments :: footer}"></div>
     </div>
 </div>
 </body>

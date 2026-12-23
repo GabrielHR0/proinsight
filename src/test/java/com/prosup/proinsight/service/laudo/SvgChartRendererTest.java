@@ -103,6 +103,67 @@ class SvgChartRendererTest {
     }
 
     @Test
+    @DisplayName("gera grafico de percentis por teste com barras, rotulos curtos e fallback sem percentil")
+    void geraGraficoDePercentis() {
+        List<LaudoPdfData.Teste> testes = List.of(
+            new LaudoPdfData.Teste("Sentar e levantar da cadeira em 30 segundos", "18", "repetições",
+                "Acima da média", ClassificacaoPalette.EXCELENTE, 80, null, "Sentar e levantar 30s"),
+            new LaudoPdfData.Teste("Alcançar as costas", "3", "cm",
+                "Abaixo da média", ClassificacaoPalette.RISCO, null),
+            new LaudoPdfData.Teste("<script>", "6,4", "segundos",
+                "Adequado para a idade", ClassificacaoPalette.NEUTRO, 45)
+        );
+
+        String svg = renderer.barrasPercentil(testes);
+
+        assertThat(svg)
+            .contains("<svg", "role=\"img\"", "aria-label=\"Gráfico de percentis por teste funcional\"",
+                "Percentis por teste funcional", "<title>Percentis por teste funcional</title>")
+            .contains("Sentar e levantar 30s", "Alcançar as costas")
+            .contains("P80", "P45", "Abaixo do P5")
+            .contains("fill=\"#059669\"")
+            .contains("&lt;script&gt;")
+            .doesNotContain("<script>");
+        assertThat(svg.split("<rect", -1).length - 1).isGreaterThanOrEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("nao gera grafico de percentis sem testes ou sem percentuais")
+    void naoGeraGraficoDePercentisSemDados() {
+        assertThat(renderer.barrasPercentil(List.of())).isNull();
+        assertThat(renderer.barrasPercentil(List.of(
+            new LaudoPdfData.Teste("Alcançar as costas", "3", "cm",
+                "Abaixo da média", ClassificacaoPalette.RISCO, null)
+        ))).isNull();
+    }
+
+    @Test
+    @DisplayName("gera donut de composicao corporal com percentuais e derivacao")
+    void geraDonutDeComposicao() {
+        String svg = renderer.donutComposicao(71.5, 28.5);
+
+        assertThat(svg)
+            .contains("<svg", "viewBox=\"0 0 320 320\"")
+            .contains("aria-label=\"Composição corporal: 71,5% de massa magra e 28,5% de massa gorda\"")
+            .contains("Composição corporal")
+            .contains("71,5%", "MASSA MAGRA")
+            .contains("#047857", "#C58A2D")
+            .contains("stroke-width=\"44.00\"");
+        assertThat(svg.split("<path", -1).length - 1).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("deriva percentual ausente e nao gera donut sem dados")
+    void donutDerivaPercentualAusente() {
+        assertThat(renderer.donutComposicao(72.0, null))
+            .contains("72%", "28%");
+        assertThat(renderer.donutComposicao(null, 25.0))
+            .contains("75%", "25%");
+        assertThat(renderer.donutComposicao(null, null)).isNull();
+        assertThat(renderer.donutComposicao(0.0, 0.0)).isNull();
+    }
+
+    @Test
     @DisplayName("nao gera grafico com menos de dois pontos validos")
     void naoGeraGraficoComMenosDeDoisPontos() {
         assertThat(renderer.linhaFc(List.of())).isNull();

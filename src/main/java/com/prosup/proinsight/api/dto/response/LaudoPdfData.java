@@ -86,8 +86,12 @@ public record LaudoPdfData(
 
     public record Funcional(
         Double percentilMedio,
-        List<Teste> testes
+        List<Teste> testes,
+        String graficoPercentisSvg
     ) {
+        public Funcional(Double percentilMedio, List<Teste> testes) {
+            this(percentilMedio, testes, null);
+        }
     }
 
     public record Teste(
@@ -97,15 +101,26 @@ public record LaudoPdfData(
         String status,
         String cor,
         Integer percentil,
-        String avatarDataUri
+        String avatarDataUri,
+        String apelido
     ) {
         public Teste(String nome,
                      String valor,
                      String unidade,
                      String status,
                      String cor,
+                     Integer percentil,
+                     String avatarDataUri) {
+            this(nome, valor, unidade, status, cor, percentil, avatarDataUri, null);
+        }
+
+        public Teste(String nome,
+                     String valor,
+                     String unidade,
+                     String status,
+                     String cor,
                      Integer percentil) {
-            this(nome, valor, unidade, status, cor, percentil, null);
+            this(nome, valor, unidade, status, cor, percentil, null, null);
         }
     }
 
@@ -121,8 +136,25 @@ public record LaudoPdfData(
         Double aguaPercentual,
         Double gorduraVisceral,
         Double tmbKcal,
-        Integer idadeMetabolica
+        Integer idadeMetabolica,
+        String graficoComposicaoSvg
     ) {
+        public Composicao(Double pesoKg,
+                          Integer alturaCm,
+                          Double imc,
+                          Double percentualGordura,
+                          Double percentualMagra,
+                          Double percentualGorda,
+                          Double massaMagraKg,
+                          Double massaGordaKg,
+                          Double aguaPercentual,
+                          Double gorduraVisceral,
+                          Double tmbKcal,
+                          Integer idadeMetabolica) {
+            this(pesoKg, alturaCm, imc, percentualGordura, percentualMagra, percentualGorda,
+                massaMagraKg, massaGordaKg, aguaPercentual, gorduraVisceral, tmbKcal,
+                idadeMetabolica, null);
+        }
     }
 
     public record Referencia(
@@ -132,8 +164,42 @@ public record LaudoPdfData(
         Double marcador,
         Double min,
         Double max,
-        List<Faixa> faixas
+        List<Faixa> faixas,
+        Tabela tabela
     ) {
+        public Referencia(String titulo,
+                          String unidade,
+                          String contexto,
+                          Double marcador,
+                          Double min,
+                          Double max,
+                          List<Faixa> faixas) {
+            this(titulo, unidade, contexto, marcador, min, max, faixas, null);
+        }
+    }
+
+    public record Tabela(
+        boolean flat,
+        List<String> colunas,
+        List<Linha> linhas
+    ) {
+    }
+
+    public record Linha(
+        boolean atual,
+        List<Celula> celulas
+    ) {
+    }
+
+    public record Celula(
+        String valor,
+        boolean atual,
+        String cor,
+        String corTexto
+    ) {
+        public Celula(String valor) {
+            this(valor, false, null, null);
+        }
     }
 
     public record Faixa(
