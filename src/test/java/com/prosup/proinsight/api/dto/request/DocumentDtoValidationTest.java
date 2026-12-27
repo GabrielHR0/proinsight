@@ -1,5 +1,6 @@
 package com.prosup.proinsight.api.dto.request;
 
+import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.model.Endereco;
 import com.prosup.proinsight.infrastructure.persistence.document.TenantType;
 import com.prosup.proinsight.testutil.TestDocumentGenerator;
@@ -168,6 +169,35 @@ class DocumentDtoValidationTest {
 
         partial.setCnpj(TestDocumentGenerator.formatCnpj(TestDocumentGenerator.nextValidCnpj()));
         assertThat(validator.validate(partial)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("DTOs de VO2 max validam resultado, FC, peso, inclinacao e amostras de FC")
+    void dtosVo2Max_validation() {
+        var teste = new TesteVo2MaxDto(Protocolo.COOPER, 0.0);
+        teste.setFrequenciaCardiaca(120);
+        teste.setPesoKg(70.0);
+        teste.setInclinacaoPercent(0.0);
+        assertThat(validator.validate(teste)).isEmpty();
+
+        var testeInvalido = new TesteVo2MaxDto(null, null);
+        testeInvalido.setFrequenciaCardiaca(0);
+        testeInvalido.setPesoKg(0.0);
+        testeInvalido.setInclinacaoPercent(-0.1);
+        assertThat(validator.validate(testeInvalido))
+            .extracting(violation -> violation.getPropertyPath().toString())
+            .containsExactlyInAnyOrder(
+                "protocolo", "resultado", "frequenciaCardiaca", "pesoKg", "inclinacaoPercent");
+
+        var amostra = new MedicaoFrequenciaCardiacaDto(0, 100);
+        assertThat(validator.validate(amostra)).isEmpty();
+
+        var amostraInvalida = new MedicaoFrequenciaCardiacaDto(null, null);
+        assertThat(validator.validate(amostraInvalida)).hasSize(2);
+
+        amostra.setTempoDecorridoSegundos(-1);
+        amostra.setFcBpm(0);
+        assertThat(validator.validate(amostra)).hasSize(2);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.prosup.proinsight.api.dto.request;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.prosup.proinsight.domain.enums.Protocolo;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 public class TesteVo2MaxDto {
@@ -11,16 +12,20 @@ public class TesteVo2MaxDto {
     @JsonProperty("protocolo")
     private Protocolo protocolo;
 
+    @NotNull(message = "resultado é obrigatório")
     @PositiveOrZero(message = "resultado deve ser maior ou igual a zero")
     @JsonProperty("resultado")
     private Double resultado;
 
+    @Positive(message = "frequencia_cardiaca deve ser positiva")
     @JsonProperty("frequencia_cardiaca")
     private Integer frequenciaCardiaca;
 
+    @Positive(message = "peso_kg deve ser positivo")
     @JsonProperty("peso_kg")
     private Double pesoKg;
 
+    @PositiveOrZero(message = "inclinacao_percent deve ser maior ou igual a zero")
     @JsonProperty("inclinacao_percent")
     private Double inclinacaoPercent;
 
