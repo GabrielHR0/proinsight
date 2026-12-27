@@ -8,6 +8,7 @@ import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisica
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.service.AvaliacaoService;
+import com.prosup.proinsight.service.ClassificacaoBioimpedanciaService;
 import com.prosup.proinsight.service.ClienteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -31,6 +32,10 @@ public class AvaliacaoBioimpedanciaHandler {
     @Lazy
     private ClienteService clienteService;
 
+    @Autowired(required = false)
+    @Lazy
+    private ClassificacaoBioimpedanciaService classificacaoService;
+
     public AvaliacaoBioimpedanciaHandler(
         ProtocoloAvaliacaoRepository protocoloRepository,
         AvaliacaoService avaliacaoService
@@ -41,6 +46,10 @@ public class AvaliacaoBioimpedanciaHandler {
 
     public void setClienteService(ClienteService clienteService) {
         this.clienteService = clienteService;
+    }
+
+    public void setClassificacaoService(ClassificacaoBioimpedanciaService classificacaoService) {
+        this.classificacaoService = classificacaoService;
     }
 
     public AvaliacaoBioimpedanciaResponse processar(AvaliacaoBioimpedanciaRequest request) {
@@ -59,6 +68,10 @@ public class AvaliacaoBioimpedanciaHandler {
         medicao.setPesoKg(request.pesoKg());
         medicao.setAlturaCm(request.alturaCm());
         medicao.setPercentualGordura(request.percentualGordura());
+        if (classificacaoService != null) {
+            medicao.setClassificacaoBioimpedancia(classificacaoService.classificar(
+                protocolo, request.clienteId(), request.percentualGordura()));
+        }
 
         double massaGordaKg = request.massaGordaKg() != null
             ? request.massaGordaKg()
@@ -92,6 +105,7 @@ public class AvaliacaoBioimpedanciaHandler {
         putIfPresent(detalhes, "gorduraVisceral", medicao.getGorduraVisceral());
         putIfPresent(detalhes, "tmbKcal", medicao.getTmbKcal());
         putIfPresent(detalhes, "idadeMetabolica", medicao.getIdadeMetabolica());
+        putIfPresent(detalhes, "classificacaoBioimpedancia", medicao.getClassificacaoBioimpedancia());
         putIfPresent(detalhes, "medidoEm", medicao.getMedidoEm());
         putIfPresent(detalhes, "observacoes", medicao.getObservacoes());
 

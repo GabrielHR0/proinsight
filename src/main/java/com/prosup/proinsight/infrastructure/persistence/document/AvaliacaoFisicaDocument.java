@@ -35,6 +35,8 @@ public class AvaliacaoFisicaDocument {
     private String academiaId;
 
     private String protocoloId;
+    private String versaoProtocolo;
+    private java.util.Map<String, Object> metadados;
     private List<MedicaoDocument> medicoes = new ArrayList<>();
 
     @Indexed(unique = true, sparse = true)
@@ -90,6 +92,22 @@ public class AvaliacaoFisicaDocument {
 
     public void setProtocoloId(String protocoloId) {
         this.protocoloId = protocoloId;
+    }
+
+    public String getVersaoProtocolo() {
+        return versaoProtocolo;
+    }
+
+    public void setVersaoProtocolo(String versaoProtocolo) {
+        this.versaoProtocolo = versaoProtocolo;
+    }
+
+    public java.util.Map<String, Object> getMetadados() {
+        return metadados;
+    }
+
+    public void setMetadados(java.util.Map<String, Object> metadados) {
+        this.metadados = metadados;
     }
 
     public String getAcademiaId() {

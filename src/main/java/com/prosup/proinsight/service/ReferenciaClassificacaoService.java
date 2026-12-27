@@ -148,4 +148,52 @@ public class ReferenciaClassificacaoService {
             tipoMax
         );
     }
+
+    public String classificar(ReferenciaClassificacaoResponse referencia, Double valor) {
+        if (referencia == null || referencia.niveis() == null || valor == null
+                || !Double.isFinite(valor)) {
+            return null;
+        }
+        for (NivelReferenciaResponse nivel : referencia.niveis()) {
+            if (nivel == null || nivel.classificacao() == null || nivel.classificacao().isBlank()) {
+                continue;
+            }
+            if (atende(nivel, valor)) {
+                return nivel.classificacao();
+            }
+        }
+        return null;
+    }
+
+    private static boolean atende(NivelReferenciaResponse nivel, double valor) {
+        Double min = nivel.min();
+        if (min != null) {
+            boolean exclusivo = limiteExclusivo(nivel.tipoMin(), true);
+            if (exclusivo ? valor <= min : valor < min) {
+                return false;
+            }
+        }
+        Double max = nivel.max();
+        if (max != null) {
+            boolean exclusivo = limiteExclusivo(nivel.tipoMax(), false);
+            if (exclusivo ? valor >= max : valor > max) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean limiteExclusivo(String tipo, boolean limiteInferior) {
+        if (tipo == null || tipo.isBlank()) {
+            return false;
+        }
+        String normalizado = tipo.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("EXCLUSIVO".equals(normalizado) || "EXCLUSIVE".equals(normalizado)) {
+            return true;
+        }
+        if ("INCLUSIVO".equals(normalizado) || "INCLUSIVE".equals(normalizado)) {
+            return false;
+        }
+        return limiteInferior ? ">".equals(normalizado) : "<".equals(normalizado);
+    }
 }

@@ -4,6 +4,7 @@ import com.prosup.proinsight.domain.enums.MedicaoTipo;
 import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.TesteFuncionalTipo;
 import com.prosup.proinsight.domain.model.AvaliacaoFisica;
+import com.prosup.proinsight.domain.model.MedicaoBioimpedancia;
 import com.prosup.proinsight.domain.model.MedicaoFuncional;
 import com.prosup.proinsight.domain.model.MedicaoImc;
 import com.prosup.proinsight.domain.model.MedicaoVo2Max;
@@ -152,6 +153,55 @@ class AvaliacaoFisicaMapperTest {
         var aquecimento = (AquecimentoVo2MaxCooper) resultMedicao.getAquecimento();
         assertThat(aquecimento.getDistanciaMetros()).isEqualTo(800);
         assertThat(aquecimento.getTempoMinutos()).isEqualTo(10.0);
+    }
+
+    @Test
+    void shouldRoundTripBioimpedanciaComVersaoEMetadados() {
+        var now = Instant.now();
+        var domain = new AvaliacaoFisica();
+        domain.setId("av-bio");
+        domain.setClienteId("cli-bio");
+        domain.setAvaliadorId("avl-bio");
+        domain.setProtocoloId("protocolo_bioimpedancia");
+        domain.setVersaoProtocolo("2026.1");
+        domain.setMetadados(Map.of("origem", "balanca", "tentativas", 2));
+
+        var medicao = new MedicaoBioimpedancia(
+            MedicaoTipo.BIOIMPEDANCIA, now.minusSeconds(120), now.minusSeconds(60), now,
+            "medicao bio", List.of());
+        medicao.setPesoKg(80.5);
+        medicao.setAlturaCm(178);
+        medicao.setPercentualGordura(24.5);
+        medicao.setMassaMagraKg(55.2);
+        medicao.setMassaGordaKg(17.8);
+        medicao.setAguaCorporalPercentual(58.4);
+        medicao.setGorduraVisceral(7.0);
+        medicao.setTmbKcal(1712.0);
+        medicao.setIdadeMetabolica(31);
+        medicao.setClassificacaoBioimpedancia("BOM");
+        domain.setMedicoes(List.of(medicao));
+
+        AvaliacaoFisicaDocument doc = mapper.toDocument(domain);
+        AvaliacaoFisica result = mapper.toDomain(doc);
+
+        assertThat(result.getVersaoProtocolo()).isEqualTo("2026.1");
+        assertThat(result.getMetadados())
+            .containsEntry("origem", "balanca")
+            .containsEntry("tentativas", 2);
+        var resultMedicao = (MedicaoBioimpedancia) result.getMedicoes().get(0);
+        assertThat(resultMedicao.getTipo()).isEqualTo(MedicaoTipo.BIOIMPEDANCIA);
+        assertThat(resultMedicao.getPesoKg()).isEqualTo(80.5);
+        assertThat(resultMedicao.getAlturaCm()).isEqualTo(178);
+        assertThat(resultMedicao.getPercentualGordura()).isEqualTo(24.5);
+        assertThat(resultMedicao.getMassaMagraKg()).isEqualTo(55.2);
+        assertThat(resultMedicao.getMassaGordaKg()).isEqualTo(17.8);
+        assertThat(resultMedicao.getAguaCorporalPercentual()).isEqualTo(58.4);
+        assertThat(resultMedicao.getGorduraVisceral()).isEqualTo(7.0);
+        assertThat(resultMedicao.getTmbKcal()).isEqualTo(1712.0);
+        assertThat(resultMedicao.getIdadeMetabolica()).isEqualTo(31);
+        assertThat(resultMedicao.getClassificacaoBioimpedancia()).isEqualTo("BOM");
+        assertThat(resultMedicao.getObservacoes()).isEqualTo("medicao bio");
+        assertThat(resultMedicao.getMedidoEm()).isEqualTo(now.minusSeconds(120));
     }
 
     @Test

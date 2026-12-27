@@ -15,6 +15,7 @@ public class MedicaoBioimpedanciaDocument extends MedicaoDocument {
     private Double gorduraVisceral;
     private Double tmbKcal;
     private Integer idadeMetabolica;
+    private String classificacaoBioimpedancia;
 
     public MedicaoBioimpedanciaDocument() {
         super(MedicaoTipo.BIOIMPEDANCIA);
@@ -90,5 +91,13 @@ public class MedicaoBioimpedanciaDocument extends MedicaoDocument {
 
     public void setIdadeMetabolica(Integer idadeMetabolica) {
         this.idadeMetabolica = idadeMetabolica;
+    }
+
+    public String getClassificacaoBioimpedancia() {
+        return classificacaoBioimpedancia;
+    }
+
+    public void setClassificacaoBioimpedancia(String classificacaoBioimpedancia) {
+        this.classificacaoBioimpedancia = classificacaoBioimpedancia;
     }
 }

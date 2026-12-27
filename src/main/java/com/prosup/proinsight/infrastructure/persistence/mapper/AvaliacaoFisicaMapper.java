@@ -5,6 +5,7 @@ import com.prosup.proinsight.domain.enums.Protocolo;
 import com.prosup.proinsight.domain.enums.TesteFuncionalTipo;
 import com.prosup.proinsight.domain.model.Medicao;
 import com.prosup.proinsight.domain.model.AvaliacaoFisica;
+import com.prosup.proinsight.domain.model.MedicaoBioimpedancia;
 import com.prosup.proinsight.domain.model.MedicaoFuncional;
 import com.prosup.proinsight.domain.model.MedicaoImc;
 import com.prosup.proinsight.domain.model.MedicaoVo2Max;
@@ -21,6 +22,7 @@ import com.prosup.proinsight.domain.model.teste.aptidao_fisica_idosos.SentarAlca
 import com.prosup.proinsight.domain.model.teste.aptidao_fisica_idosos.SentarLevantar;
 import com.prosup.proinsight.domain.model.teste.aptidao_fisica_idosos.TesteAptdaoFisicaIdosos;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
+import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoFuncionalDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoImcDocument;
@@ -46,11 +48,13 @@ public class AvaliacaoFisicaMapper {
         documentToDomain.put(MedicaoTipo.VO2_MAX, this::vo2MaxToDomain);
         documentToDomain.put(MedicaoTipo.IMC, this::imcToDomain);
         documentToDomain.put(MedicaoTipo.FUNCIONAL, this::funcionalToDomain);
+        documentToDomain.put(MedicaoTipo.BIOIMPEDANCIA, this::bioimpedanciaToDomain);
 
         domainToDocument = new HashMap<>();
         domainToDocument.put(MedicaoTipo.VO2_MAX, this::vo2MaxToDocument);
         domainToDocument.put(MedicaoTipo.IMC, this::imcToDocument);
         domainToDocument.put(MedicaoTipo.FUNCIONAL, this::funcionalToDocument);
+        domainToDocument.put(MedicaoTipo.BIOIMPEDANCIA, this::bioimpedanciaToDocument);
     }
 
     public AvaliacaoFisica toDomain(AvaliacaoFisicaDocument doc) {
@@ -63,6 +67,8 @@ public class AvaliacaoFisicaMapper {
         avaliacao.setClienteId(doc.getClienteId());
         avaliacao.setAvaliadorId(doc.getAvaliadorId());
         avaliacao.setProtocoloId(doc.getProtocoloId());
+        avaliacao.setVersaoProtocolo(doc.getVersaoProtocolo());
+        avaliacao.setMetadados(doc.getMetadados());
 
         if (doc.getMedicoes() != null && !doc.getMedicoes().isEmpty()) {
             List<Medicao<?>> medicoesDomain = doc.getMedicoes().stream()
@@ -86,6 +92,8 @@ public class AvaliacaoFisicaMapper {
         doc.setClienteId(domain.getClienteId());
         doc.setAvaliadorId(domain.getAvaliadorId());
         doc.setProtocoloId(domain.getProtocoloId());
+        doc.setVersaoProtocolo(domain.getVersaoProtocolo());
+        doc.setMetadados(domain.getMetadados());
 
         if (domain.getMedicoes() != null && !domain.getMedicoes().isEmpty()) {
             List<MedicaoDocument> medicoesDoc = domain.getMedicoes().stream()
@@ -133,6 +141,28 @@ public class AvaliacaoFisicaMapper {
         );
 
         medicao.setResultado(i.getImcCalculado());
+        return medicao;
+    }
+
+    private Medicao<?> bioimpedanciaToDomain(MedicaoDocument doc) {
+        var b = (MedicaoBioimpedanciaDocument) doc;
+
+        MedicaoBioimpedancia medicao = new MedicaoBioimpedancia(
+            MedicaoTipo.BIOIMPEDANCIA,
+            b.getMedidoEm(), b.getCreatedAt(), b.getUpdatedAt(),
+            b.getObservacoes(),
+            List.of()
+        );
+        medicao.setPesoKg(b.getPesoKg());
+        medicao.setAlturaCm(b.getAlturaCm());
+        medicao.setPercentualGordura(b.getPercentualGordura());
+        medicao.setMassaMagraKg(b.getMassaMagraKg());
+        medicao.setMassaGordaKg(b.getMassaGordaKg());
+        medicao.setAguaCorporalPercentual(b.getAguaCorporalPercentual());
+        medicao.setGorduraVisceral(b.getGorduraVisceral());
+        medicao.setTmbKcal(b.getTmbKcal());
+        medicao.setIdadeMetabolica(b.getIdadeMetabolica());
+        medicao.setClassificacaoBioimpedancia(b.getClassificacaoBioimpedancia());
         return medicao;
     }
 
@@ -244,6 +274,27 @@ public class AvaliacaoFisicaMapper {
         doc.setMassaCorporalGramas(teste.getMassaCorporalGramas());
         doc.setAlturaCm(teste.getAlturaCentimetros());
         doc.setImcCalculado(m.getResultado());
+        doc.setMedidoEm(m.getMedidoEm());
+        doc.setCreatedAt(m.getCreatedAt());
+        doc.setUpdatedAt(m.getUpdatedAt());
+        doc.setObservacoes(m.getObservacoes());
+        return doc;
+    }
+
+    private MedicaoDocument bioimpedanciaToDocument(Medicao<?> domain) {
+        var m = (MedicaoBioimpedancia) domain;
+
+        var doc = new MedicaoBioimpedanciaDocument();
+        doc.setPesoKg(m.getPesoKg());
+        doc.setAlturaCm(m.getAlturaCm());
+        doc.setPercentualGordura(m.getPercentualGordura());
+        doc.setMassaMagraKg(m.getMassaMagraKg());
+        doc.setMassaGordaKg(m.getMassaGordaKg());
+        doc.setAguaCorporalPercentual(m.getAguaCorporalPercentual());
+        doc.setGorduraVisceral(m.getGorduraVisceral());
+        doc.setTmbKcal(m.getTmbKcal());
+        doc.setIdadeMetabolica(m.getIdadeMetabolica());
+        doc.setClassificacaoBioimpedancia(m.getClassificacaoBioimpedancia());
         doc.setMedidoEm(m.getMedidoEm());
         doc.setCreatedAt(m.getCreatedAt());
         doc.setUpdatedAt(m.getUpdatedAt());

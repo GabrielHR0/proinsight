@@ -7,6 +7,7 @@ import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimped
 import com.prosup.proinsight.infrastructure.persistence.document.ProtocoloAvaliacaoDocument;
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.service.AvaliacaoService;
+import com.prosup.proinsight.service.ClassificacaoBioimpedanciaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,9 @@ class AvaliacaoBioimpedanciaHandlerTest {
 
     @Mock
     private AvaliacaoService avaliacaoService;
+
+    @Mock
+    private ClassificacaoBioimpedanciaService classificacaoService;
 
     private AvaliacaoBioimpedanciaHandler handler;
 
@@ -116,6 +120,40 @@ class AvaliacaoBioimpedanciaHandlerTest {
 
         assertThat(medicao.getMassaMagraKg()).isEqualTo(55.0);
         assertThat(medicao.getMassaGordaKg()).isEqualTo(15.0);
+    }
+
+    @Test
+    void devePersistirClassificacaoBioimpedanciaCalculada() {
+        var protocolo = new ProtocoloAvaliacaoDocument(
+            AvaliacaoBioimpedanciaHandler.DEFAULT_PROTOCOL_ID,
+            "Bioimpedancia", "BIOIMPEDANCIA", true,
+            Protocolo.BIOIMPEDANCIA, null, "classificacao_gordura_corporal"
+        );
+        when(protocoloRepository.findById(AvaliacaoBioimpedanciaHandler.DEFAULT_PROTOCOL_ID))
+            .thenReturn(Optional.of(protocolo));
+        when(classificacaoService.classificar(protocolo, "cliente-1", 25.0)).thenReturn("SOBREPESO");
+        when(avaliacaoService.save(any())).thenAnswer(invocation -> {
+            AvaliacaoFisicaDocument doc = invocation.getArgument(0);
+            doc.setId("avaliacao-classificada");
+            return doc;
+        });
+        handler.setClassificacaoService(classificacaoService);
+
+        var request = new AvaliacaoBioimpedanciaRequest(
+            "cliente-1", null, "avaliador-1",
+            80.0, 180, 25.0,
+            null, null, null, null, null, null,
+            null, null
+        );
+
+        var response = handler.processar(request);
+
+        ArgumentCaptor<AvaliacaoFisicaDocument> captor =
+            ArgumentCaptor.forClass(AvaliacaoFisicaDocument.class);
+        verify(avaliacaoService).save(captor.capture());
+        var medicao = (MedicaoBioimpedanciaDocument) captor.getValue().getMedicoes().get(0);
+        assertThat(medicao.getClassificacaoBioimpedancia()).isEqualTo("SOBREPESO");
+        assertThat(response.medicoes()).containsEntry("classificacaoBioimpedancia", "SOBREPESO");
     }
 
     @Test
