@@ -86,6 +86,7 @@ public class AcademiaScopingAspect {
 
         if (query == null || entityClass == null) return;
         if (!entityClass.isAnnotationPresent(ScopedByAcademia.class)) return;
+        if (TenantContext.isScopingBypassed()) return;
 
         String tenantId = TenantContext.getAcademiaId();
         if (tenantId == null || tenantId.isBlank()) {
@@ -103,6 +104,7 @@ public class AcademiaScopingAspect {
     }
 
     private Query scopedQueryOrThrow(Class<?> entityClass) {
+        if (TenantContext.isScopingBypassed()) return null;
         String tenantId = TenantContext.getAcademiaId();
         if (tenantId == null || tenantId.isBlank()) {
             if (TenantContext.isInHttpRequest()) {
