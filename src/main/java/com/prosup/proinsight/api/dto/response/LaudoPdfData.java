@@ -207,7 +207,11 @@ public record LaudoPdfData(
         Double min,
         Double max,
         String cor,
-        boolean atual
+        boolean atual,
+        String codigo
     ) {
+        public Faixa(String rotulo, Double min, Double max, String cor, boolean atual) {
+            this(rotulo, min, max, cor, atual, null);
+        }
     }
 }

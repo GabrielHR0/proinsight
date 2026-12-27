@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -103,8 +104,10 @@ class LaudoVisualBuilderTest {
         assertThat(visual.referencia().faixas())
             .filteredOn(LaudoPdfData.Faixa::atual)
             .singleElement()
-            .extracting(LaudoPdfData.Faixa::rotulo)
-            .isEqualTo("Bom");
+            .satisfies(faixa -> {
+                assertThat(faixa.rotulo()).isEqualTo("Bom");
+                assertThat(faixa.codigo()).isEqualTo("BOM");
+            });
 
         LaudoPdfData.Tabela tabelaVisual = visual.referencia().tabela();
         assertThat(tabelaVisual).isNotNull();
@@ -486,6 +489,42 @@ class LaudoVisualBuilderTest {
         assertThat(visual.referencia()).isNull();
         assertThat(visual.reguaSvg()).isNull();
         assertThat(visual.graficoFcSvg()).contains("<svg");
+    }
+
+    @Test
+    @DisplayName("classifica pela tabela quando a classificacao nao foi persistida")
+    void classificaPelaTabelaQuandoAusente() {
+        TabelaClassificacaoDocument documento = new TabelaClassificacaoDocument();
+        documento.setId("classificacao_cooper_12min");
+        TabelaClassificacao tabela = new TabelaClassificacao(
+            "classificacao_cooper_12min", "Cooper", mock(Component.class));
+        ReferenciaClassificacaoResponse referencia = new ReferenciaClassificacaoResponse(
+            "MASCULINO", 30, 39, List.of(
+                new NivelReferenciaResponse("MUITO_RUIM", "Muito ruim", null, 1600.0, "<", "<="),
+                new NivelReferenciaResponse("BOM", "Bom", 1600.0, 2800.0, ">=", "<"),
+                new NivelReferenciaResponse("EXCELENTE", "Excelente", 2800.0, null, ">=", "<=")
+            )
+        );
+        when(tabelaRepository.findById("classificacao_cooper_12min")).thenReturn(Optional.of(documento));
+        when(tabelaMapper.toDomain(documento)).thenReturn(tabela);
+        when(referenciaService.extrair(eq(tabela.getRaiz()), eq(Sexo.MASCULINO), any()))
+            .thenReturn(referencia);
+        when(referenciaService.classificar(referencia, 2400.0)).thenReturn("BOM");
+        MedicaoVo2MaxDocument medicao = medicao();
+        medicao.setClassificacaoVo2(null);
+
+        assertThat(builder.classificar(avaliacao(), cliente(), protocolo(), medicao)).isEqualTo("BOM");
+    }
+
+    @Test
+    @DisplayName("prioriza classificacao persistida sem consultar a tabela")
+    void priorizaClassificacaoPersistida() {
+        MedicaoVo2MaxDocument medicao = medicao();
+        medicao.setClassificacaoVo2("EXCELENTE");
+
+        assertThat(builder.classificar(avaliacao(), cliente(), protocolo(), medicao))
+            .isEqualTo("EXCELENTE");
+        verifyNoInteractions(tabelaRepository, tabelaMapper, referenciaService);
     }
 
     private static AvaliacaoFisicaDocument avaliacao() {

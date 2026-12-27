@@ -46,6 +46,9 @@ public class LaudoVisualBuilder {
     private final SilhouetteRenderer silhouettes;
     private final FuncionalAvatarProvider functionalAvatars;
 
+    private record TabelaResolvida(TabelaClassificacao tabela, ReferenciaClassificacaoResponse referencia) {
+    }
+
     public LaudoVisualBuilder(TabelaClassificacaoRepository tabelaRepository,
                               TabelaClassificacaoMapper tabelaMapper,
                               ReferenciaClassificacaoService referenciaService,
@@ -115,6 +118,29 @@ public class LaudoVisualBuilder {
             funcional,
             silhueta(medicao, cliente)
         );
+    }
+
+    public String classificar(AvaliacaoFisicaDocument avaliacao,
+                              ClienteDocument cliente,
+                              ProtocoloAvaliacaoDocument protocolo,
+                              MedicaoDocument medicao) {
+        String armazenada = LaudoService.classificacaoPrincipal(medicao);
+        if (armazenada != null) {
+            return armazenada;
+        }
+        if (medicao == null) {
+            return null;
+        }
+        Protocolo tipo = tipo(protocolo, medicao);
+        Double marcador = marcador(tipo, medicao);
+        if (marcador == null || !Double.isFinite(marcador)) {
+            return null;
+        }
+        TabelaResolvida tabela = resolverTabela(protocolo, cliente, idade(cliente, avaliacao));
+        if (tabela == null) {
+            return null;
+        }
+        return referenciaService.classificar(tabela.referencia(), marcador);
     }
 
     private LaudoPdfData.Silhueta silhueta(MedicaoDocument medicao, ClienteDocument cliente) {
@@ -207,11 +233,9 @@ public class LaudoVisualBuilder {
         return String.format(Locale.forLanguageTag("pt-BR"), "%.1f", valor);
     }
 
-    private LaudoPdfData.Referencia referencia(Protocolo tipo,
-                                               ProtocoloAvaliacaoDocument protocolo,
-                                               ClienteDocument cliente,
-                                               MedicaoDocument medicao,
-                                               Integer idade) {
+    private TabelaResolvida resolverTabela(ProtocoloAvaliacaoDocument protocolo,
+                                            ClienteDocument cliente,
+                                            Integer idade) {
         if (protocolo == null
             || protocolo.getTabelaClassificacaoId() == null
             || protocolo.getTabelaClassificacaoId().isBlank()) {
@@ -232,6 +256,21 @@ public class LaudoVisualBuilder {
         if (resolvida == null || resolvida.niveis() == null || resolvida.niveis().isEmpty()) {
             return null;
         }
+        return new TabelaResolvida(tabela, resolvida);
+    }
+
+    private LaudoPdfData.Referencia referencia(Protocolo tipo,
+                                               ProtocoloAvaliacaoDocument protocolo,
+                                               ClienteDocument cliente,
+                                               MedicaoDocument medicao,
+                                               Integer idade) {
+        TabelaResolvida tabelaResolvida = resolverTabela(protocolo, cliente, idade);
+        if (tabelaResolvida == null) {
+            return null;
+        }
+        TabelaClassificacao tabela = tabelaResolvida.tabela();
+        ReferenciaClassificacaoResponse resolvida = tabelaResolvida.referencia();
+        Sexo sexo = cliente != null ? cliente.getSexo() : null;
         List<NivelReferenciaResponse> niveis = resolvida.niveis().stream()
             .filter(nivel -> nivel != null && (nivel.min() != null || nivel.max() != null))
             .toList();
@@ -288,7 +327,7 @@ public class LaudoVisualBuilder {
             boolean atual = marcador != null
                 && marcador >= inicio
                 && (marcador < fim || i == niveis.size() - 1);
-            faixas.add(new LaudoPdfData.Faixa(rotulo, inicio, fim, cor, atual));
+            faixas.add(new LaudoPdfData.Faixa(rotulo, inicio, fim, cor, atual, nivel.classificacao()));
         }
         if (faixas.isEmpty()) {
             return null;

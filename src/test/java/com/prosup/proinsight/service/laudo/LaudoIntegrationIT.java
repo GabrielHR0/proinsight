@@ -138,6 +138,9 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         assertThat(emitida.getLaudoEmitidoEm()).isNotNull();
 
         String codigo = emitida.getVerificationCode();
+        TenantContext.clear();
+        TenantContext.setInHttpRequest(true);
+
         LaudoVerificacaoResponse verificacao = laudoService.verificar(codigo);
 
         assertThat(verificacao.integro()).isTrue();
@@ -151,6 +154,9 @@ class LaudoIntegrationIT extends AbstractIntegrationTest {
         assertThat(verificacao.avaliadorCref()).isEqualTo(avaliador.getCref());
         assertThat(verificacao.dataAvaliacao()).isEqualTo("15/11/2026");
         assertThat(verificacao.emitidoEm()).isNotBlank();
+
+        TenantContext.clear();
+        TenantContext.setAcademiaId(academiaId);
 
         byte[] segundoPdf = laudoService.gerarPdf(avaliacaoId);
         assertThat(segundoPdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));

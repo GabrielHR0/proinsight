@@ -159,6 +159,7 @@ public class HistoricoAvaliacoesService {
             .include("medicoes.gorduraVisceral")
             .include("medicoes.tmbKcal")
             .include("medicoes.idadeMetabolica")
+            .include("medicoes.classificacaoBioimpedancia")
             .include("medicoes.sentarLevantar30s")
             .include("medicoes.flexaoCotovelo30s")
             .include("medicoes.marchaEstacionaria2Min")
@@ -228,10 +229,13 @@ public class HistoricoAvaliacoesService {
 
         String tipo = medicao != null ? medicao.getString("tipo") : null;
         Double valor = extrairValor(medicao, tipo);
-        String classificacao = extrairClassificacao(medicao, tipo);
-        Map<String, Object> detalhes = montarDetalhes(medicao);
         ReferenciaClassificacaoResponse referencias =
             protocoloId != null ? referenciasPorProtocolo.get(protocoloId) : null;
+        String classificacao = extrairClassificacao(medicao, tipo);
+        if (classificacao == null) {
+            classificacao = referenciaService.classificar(referencias, valor);
+        }
+        Map<String, Object> detalhes = montarDetalhes(medicao);
 
         return new AvaliacaoHistoricoResponse(
             id,
@@ -275,7 +279,7 @@ public class HistoricoAvaliacoesService {
         return switch (tipo) {
             case "VO2_MAX" -> numero(medicao.get("vo2MaxCalculado"));
             case "IMC" -> numero(medicao.get("imcCalculado"));
-            case "BIOIMPEDANCIA" -> numero(medicao.get("pesoKg"));
+            case "BIOIMPEDANCIA" -> numero(medicao.get("percentualGordura"));
             case "FUNCIONAL" -> mediaPercentis(medicao);
             default -> null;
         };
@@ -307,6 +311,7 @@ public class HistoricoAvaliacoesService {
         return switch (tipo) {
             case "VO2_MAX" -> medicao.getString("classificacaoVo2");
             case "IMC" -> medicao.getString("classificacaoImc");
+            case "BIOIMPEDANCIA" -> medicao.getString("classificacaoBioimpedancia");
             case "FUNCIONAL" -> PercentilFaixa.classificar(mediaPercentis(medicao));
             default -> null;
         };

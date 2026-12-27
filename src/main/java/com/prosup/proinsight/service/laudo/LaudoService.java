@@ -115,7 +115,11 @@ public class LaudoService {
         if (codigo == null || codigo.isBlank()) {
             throw new NoSuchElementException("Laudo nao encontrado");
         }
-        AvaliacaoFisicaDocument avaliacao = avaliacaoRepository.findByVerificationCode(codigo.strip())
+        return TenantContext.withoutAcademiaScoping(() -> verificarPublico(codigo.strip()));
+    }
+
+    private LaudoVerificacaoResponse verificarPublico(String codigo) {
+        AvaliacaoFisicaDocument avaliacao = avaliacaoRepository.findByVerificationCode(codigo)
             .orElseThrow(() -> new NoSuchElementException("Laudo nao encontrado"));
         ClienteDocument cliente = clienteRepository.findById(avaliacao.getClienteId()).orElse(null);
         UserDocument avaliador = avaliacao.getAvaliadorId() != null
@@ -130,6 +134,13 @@ public class LaudoService {
             && MessageDigest.isEqual(
                 avaliacao.getLaudoSignature().getBytes(StandardCharsets.UTF_8),
                 assinar(avaliacao, avaliacao.getVerificationCode()).getBytes(StandardCharsets.UTF_8));
+        String classificacao = classificacaoPrincipal(medicao);
+        if (classificacao == null && visualBuilder != null) {
+            classificacao = visualBuilder.classificar(avaliacao, cliente, protocolo, medicao);
+        }
+        Instant emissao = avaliacao.getLaudoEmitidoEm() != null
+            ? avaliacao.getLaudoEmitidoEm()
+            : avaliacao.getCreatedAt();
 
         return new LaudoVerificacaoResponse(
             avaliacao.getVerificationCode(),
@@ -139,10 +150,10 @@ public class LaudoService {
             tipoLabel(medicao),
             valorPrincipal(medicao),
             unidadePrincipal(medicao),
-            classificacaoPrincipal(medicao),
+            classificacao,
             avaliador != null ? avaliador.getUserName() : null,
             avaliador != null ? avaliador.getCref() : null,
-            formatarDataHora(avaliacao.getLaudoEmitidoEm()),
+            formatarDataHora(emissao),
             avaliacao.getLaudoSignature(),
             integro
         );
@@ -171,8 +182,16 @@ public class LaudoService {
 
     private synchronized String garantirCodigo(AvaliacaoFisicaDocument avaliacao) {
         if (avaliacao.getVerificationCode() != null && !avaliacao.getVerificationCode().isBlank()) {
+            boolean alterada = false;
             if (avaliacao.getLaudoSignature() == null || avaliacao.getLaudoSignature().isBlank()) {
                 avaliacao.setLaudoSignature(assinar(avaliacao, avaliacao.getVerificationCode()));
+                alterada = true;
+            }
+            if (avaliacao.getLaudoEmitidoEm() == null) {
+                avaliacao.setLaudoEmitidoEm(Instant.now());
+                alterada = true;
+            }
+            if (alterada) {
                 avaliacaoRepository.save(avaliacao);
             }
             return avaliacao.getVerificationCode();
@@ -227,6 +246,10 @@ public class LaudoService {
         MedicaoDocument medicao = primeiraMedicao(avaliacao);
         String url = normalizarBaseUrl(verificationBaseUrl) + "/" + codigo;
         LaudoPdfData.Visual visual = visualBuilder.construir(avaliacao, cliente, protocolo, medicao);
+        String classificacao = classificacaoPrincipal(medicao);
+        if (classificacao == null) {
+            classificacao = codigoFaixaAtual(visual);
+        }
         return new LaudoPdfData(
             codigo,
             cliente != null ? cliente.getFullName() : "-",
@@ -236,7 +259,7 @@ public class LaudoService {
             tipoLabel(medicao),
             valorFormatado(valorPrincipal(medicao)),
             unidadePrincipal(medicao),
-            classificacaoPrincipal(medicao),
+            classificacao,
             montarMedidas(medicao),
             medicao != null ? medicao.getObservacoes() : null,
             avaliador != null ? avaliador.getUserName() : null,
@@ -345,10 +368,25 @@ public class LaudoService {
         if (medicao instanceof MedicaoImcDocument imc) {
             return imc.getClassificacaoImc();
         }
+        if (medicao instanceof MedicaoBioimpedanciaDocument bio) {
+            return bio.getClassificacaoBioimpedancia();
+        }
         if (medicao instanceof MedicaoFuncionalDocument funcional) {
             return PercentilFaixa.classificar(mediaPercentis(funcional));
         }
         return null;
+    }
+
+    private static String codigoFaixaAtual(LaudoPdfData.Visual visual) {
+        if (visual == null || visual.referencia() == null || visual.referencia().faixas() == null) {
+            return null;
+        }
+        return visual.referencia().faixas().stream()
+            .filter(LaudoPdfData.Faixa::atual)
+            .map(LaudoPdfData.Faixa::codigo)
+            .filter(codigo -> codigo != null && !codigo.isBlank())
+            .findFirst()
+            .orElse(null);
     }
 
     static Double mediaPercentis(MedicaoFuncionalDocument funcional) {

@@ -117,6 +117,7 @@ class HistoricoAvaliacoesServiceTest {
             .append("medicoes.gorduraVisceral", 1)
             .append("medicoes.tmbKcal", 1)
             .append("medicoes.idadeMetabolica", 1)
+            .append("medicoes.classificacaoBioimpedancia", 1)
             .append("medicoes.sentarLevantar30s", 1)
             .append("medicoes.flexaoCotovelo30s", 1)
             .append("medicoes.marchaEstacionaria2Min", 1)
@@ -191,6 +192,69 @@ class HistoricoAvaliacoesServiceTest {
         assertThat(r.classificacaoLegivel()).isEqualTo("Normal");
         assertThat(r.detalhes()).containsEntry("massaCorporalGramas", 70000)
             .containsEntry("alturaCm", 175);
+    }
+
+    @Test
+    void deveParsearBioimpedanciaComPercentualGorduraEClassificacaoArmazenada() {
+        when(protocoloRepository.findAll()).thenReturn(List.of());
+        var medicao = new Document()
+            .append("tipo", "BIOIMPEDANCIA")
+            .append("medidoEm", Date.from(Instant.parse("2026-08-11T22:12:11.915Z")))
+            .append("percentualGordura", 24.5)
+            .append("pesoKg", 81.0)
+            .append("classificacaoBioimpedancia", "BOM");
+        var doc = new Document("_id", "avaliacao-bio")
+            .append("clienteId", "cliente-1")
+            .append("protocoloId", "protocolo_bioimpedancia")
+            .append("createdAt", Date.from(Instant.parse("2026-08-11T22:12:11.915Z")))
+            .append("medicoes", List.of(medicao));
+        when(mongoTemplate.find(any(), eq(Document.class), eq("avaliacoesFisicas")))
+            .thenReturn(List.of(doc));
+
+        AvaliacaoHistoricoResponse r = service.listarPorCliente("cliente-1").get(0);
+
+        assertThat(r.tipo()).isEqualTo("BIOIMPEDANCIA");
+        assertThat(r.valor()).isEqualTo(24.5);
+        assertThat(r.classificacao()).isEqualTo("BOM");
+        assertThat(r.classificacaoLegivel()).isEqualTo("Bom");
+        assertThat(r.detalhes()).containsEntry("percentualGordura", 24.5)
+            .containsEntry("pesoKg", 81.0);
+    }
+
+    @Test
+    void deveDerivarClassificacaoBioimpedanciaQuandoAusente() {
+        var protocolo = new ProtocoloAvaliacaoDocument();
+        protocolo.setId("protocolo_bioimpedancia");
+        protocolo.setTabelaClassificacaoId("classificacao_gordura_corporal");
+        when(protocoloRepository.findAll()).thenReturn(List.of(protocolo));
+        when(protocoloRepository.findById("protocolo_bioimpedancia"))
+            .thenReturn(Optional.of(protocolo));
+        when(clienteRepository.findById("cliente-1"))
+            .thenReturn(Optional.of(clienteCom(Sexo.MASCULINO, LocalDate.now().minusYears(32))));
+        when(tabelaClassificacaoRepository.findById("classificacao_gordura_corporal"))
+            .thenReturn(Optional.of(new TabelaClassificacaoDocument()));
+        when(tabelaClassificacaoMapper.toDomain(any(TabelaClassificacaoDocument.class)))
+            .thenReturn(tabelaGordura());
+
+        var medicao = new Document()
+            .append("tipo", "BIOIMPEDANCIA")
+            .append("percentualGordura", 24.5)
+            .append("pesoKg", 81.0);
+        var doc = new Document("_id", "avaliacao-bio-fallback")
+            .append("clienteId", "cliente-1")
+            .append("protocoloId", "protocolo_bioimpedancia")
+            .append("createdAt", Date.from(Instant.parse("2026-08-11T22:12:11.915Z")))
+            .append("medicoes", List.of(medicao));
+        when(mongoTemplate.find(any(), eq(Document.class), eq("avaliacoesFisicas")))
+            .thenReturn(List.of(doc));
+
+        AvaliacaoHistoricoResponse r = service.listarPorCliente("cliente-1").get(0);
+
+        assertThat(r.valor()).isEqualTo(24.5);
+        assertThat(r.classificacao()).isEqualTo("BOM");
+        assertThat(r.classificacaoLegivel()).isEqualTo("Bom");
+        assertThat(r.referencias()).isNotNull();
+        assertThat(r.referencias().niveis()).hasSize(3);
     }
 
     @Test
@@ -480,6 +544,15 @@ class HistoricoAvaliacoesServiceTest {
         raiz.add(new NivelImc("OBESIDADE_II", 35.0, 40.0, TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
         raiz.add(new NivelImc("OBESIDADE_III", 40.0, null, TipoLimite.INCLUSIVO, TipoLimite.INCLUSIVO));
         return new TabelaClassificacao("classificacao_imc_oms", "IMC OMS", raiz);
+    }
+
+    private TabelaClassificacao tabelaGordura() {
+        var raiz = new TabelaClassificacaoGenerica();
+        raiz.add(new NivelImc("ADEQUADO", null, 20.0, TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        raiz.add(new NivelImc("BOM", 20.0, 26.0, TipoLimite.INCLUSIVO, TipoLimite.EXCLUSIVO));
+        raiz.add(new NivelImc("ELEVADO", 26.0, null, TipoLimite.INCLUSIVO, TipoLimite.INCLUSIVO));
+        return new TabelaClassificacao("classificacao_gordura_corporal",
+            "Gordura Corporal (ACSM)", raiz);
     }
 
     private ProtocoloAvaliacaoDocument protocoloFuncional() {

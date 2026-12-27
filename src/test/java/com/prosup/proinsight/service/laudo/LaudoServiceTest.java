@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.prosup.proinsight.api.dto.response.LaudoPdfData;
 import com.prosup.proinsight.api.dto.response.LaudoVerificacaoResponse;
+import com.prosup.proinsight.config.TenantContext;
 import com.prosup.proinsight.infrastructure.persistence.document.AvaliacaoFisicaDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.ClienteDocument;
 import com.prosup.proinsight.infrastructure.persistence.document.MedicaoBioimpedanciaDocument;
@@ -15,6 +16,7 @@ import com.prosup.proinsight.infrastructure.persistence.repository.ClienteReposi
 import com.prosup.proinsight.infrastructure.persistence.repository.ProtocoloAvaliacaoRepository;
 import com.prosup.proinsight.infrastructure.persistence.repository.UserRepository;
 import com.prosup.proinsight.service.ClienteService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,8 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -79,6 +83,11 @@ class LaudoServiceTest {
             "https://app.proinsight.test/v",
             "test-secret"
         );
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
     }
 
     @Test
@@ -164,6 +173,32 @@ class LaudoServiceTest {
     }
 
     @Test
+    @DisplayName("verificar executa leituras sem escopo de academia em requisicao HTTP publica")
+    void verificarExecutaSemEscopoDeAcademia() {
+        AvaliacaoFisicaDocument avaliacao = avaliacao();
+        String codigo = "codigo-publico";
+        avaliacao.setVerificationCode(codigo);
+        when(avaliacaoRepository.findByVerificationCode(codigo)).thenAnswer(inv -> {
+            assertThat(TenantContext.isScopingBypassed()).isTrue();
+            return Optional.of(avaliacao);
+        });
+        when(clienteRepository.findById("cliente-1")).thenAnswer(inv -> {
+            assertThat(TenantContext.isScopingBypassed()).isTrue();
+            return Optional.of(cliente());
+        });
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
+        when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo()));
+        TenantContext.setInHttpRequest(true);
+
+        LaudoVerificacaoResponse response = laudoService.verificar(codigo);
+
+        assertThat(response.codigo()).isEqualTo(codigo);
+        assertThat(response.clienteNome()).isEqualTo("Maria Silva");
+        assertThat(TenantContext.isScopingBypassed()).isFalse();
+        assertThat(TenantContext.isInHttpRequest()).isTrue();
+    }
+
+    @Test
     @DisplayName("unidade principal do IMC usa metro quadrado")
     void unidadePrincipalImcUsaMetroQuadrado() {
         MedicaoImcDocument medicao = new MedicaoImcDocument();
@@ -180,6 +215,87 @@ class LaudoServiceTest {
         assertThatThrownBy(() -> laudoService.verificar("nao-existe"))
             .isInstanceOf(NoSuchElementException.class)
             .hasMessageContaining("Laudo nao encontrado");
+    }
+
+    @Test
+    @DisplayName("verificar deriva classificacao e usa createdAt quando emissao esta ausente")
+    void verificarDerivaClassificacaoEUsaCreatedAt() {
+        AvaliacaoFisicaDocument avaliacao = avaliacao();
+        avaliacao.setVerificationCode("legado-1");
+        avaliacao.setLaudoSignature("assinatura-legada");
+        avaliacao.setLaudoEmitidoEm(null);
+        var medicao = (MedicaoBioimpedanciaDocument) avaliacao.getMedicoes().get(0);
+        medicao.setClassificacaoBioimpedancia(null);
+        ClienteDocument cliente = cliente();
+        ProtocoloAvaliacaoDocument protocolo = protocolo();
+
+        when(avaliacaoRepository.findByVerificationCode("legado-1")).thenReturn(Optional.of(avaliacao));
+        when(clienteRepository.findById("cliente-1")).thenReturn(Optional.of(cliente));
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
+        when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo));
+        when(visualBuilder.classificar(avaliacao, cliente, protocolo, medicao)).thenReturn("SOBREPESO");
+
+        LaudoVerificacaoResponse response = laudoService.verificar("legado-1");
+
+        assertThat(response.classificacao()).isEqualTo("SOBREPESO");
+        assertThat(response.integro()).isFalse();
+        String emissaoEsperada = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .format(avaliacao.getCreatedAt().atZone(ZoneId.systemDefault()));
+        assertThat(response.emitidoEm()).isEqualTo(emissaoEsperada);
+    }
+
+    @Test
+    @DisplayName("gerarPdf preenche assinatura e emissao de laudo legado com codigo existente")
+    void gerarPdfPreencheDadosLegados() {
+        AvaliacaoFisicaDocument avaliacao = avaliacao();
+        avaliacao.setVerificationCode("codigo-legado");
+        avaliacao.setLaudoSignature(null);
+        avaliacao.setLaudoEmitidoEm(null);
+
+        when(avaliacaoRepository.findById("av-1")).thenReturn(Optional.of(avaliacao));
+        when(clienteService.validarAcessoCliente("cliente-1")).thenReturn(cliente());
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
+        when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo()));
+        when(qrCodeService.gerarDataUri(anyString())).thenReturn("data:image/png;base64,abc");
+        when(visualBuilder.construir(any(), any(), any(), any())).thenReturn(visual());
+        when(templateEngine.process(eq("laudo"), any(Context.class))).thenReturn("<html>laudo</html>");
+        when(pdfRenderer.render("<html>laudo</html>")).thenReturn(new byte[]{1});
+        when(avaliacaoRepository.save(any(AvaliacaoFisicaDocument.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+
+        byte[] pdf = laudoService.gerarPdf("av-1");
+
+        assertThat(pdf).containsExactly(1);
+        assertThat(avaliacao.getVerificationCode()).isEqualTo("codigo-legado");
+        assertThat(avaliacao.getLaudoSignature()).hasSize(64);
+        assertThat(avaliacao.getLaudoEmitidoEm()).isNotNull();
+        verify(avaliacaoRepository).save(avaliacao);
+        verify(qrCodeService).gerarDataUri("https://app.proinsight.test/v/codigo-legado");
+    }
+
+    @Test
+    @DisplayName("gerarPdf usa o codigo da faixa atual como fallback de classificacao")
+    void gerarPdfUsaCodigoDaFaixaAtualComoFallback() {
+        AvaliacaoFisicaDocument avaliacao = avaliacao();
+        var medicao = (MedicaoBioimpedanciaDocument) avaliacao.getMedicoes().get(0);
+        medicao.setClassificacaoBioimpedancia(null);
+
+        when(avaliacaoRepository.findById("av-1")).thenReturn(Optional.of(avaliacao));
+        when(clienteService.validarAcessoCliente("cliente-1")).thenReturn(cliente());
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(avaliador()));
+        when(protocoloRepository.findById("protocolo_bioimpedancia")).thenReturn(Optional.of(protocolo()));
+        when(qrCodeService.gerarDataUri(anyString())).thenReturn("data:image/png;base64,abc");
+        when(visualBuilder.construir(any(), any(), any(), any())).thenReturn(visualComFaixaAtual());
+        when(pdfRenderer.render(anyString())).thenReturn(new byte[]{1});
+        when(avaliacaoRepository.save(any(AvaliacaoFisicaDocument.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+        ArgumentCaptor<Context> contextCaptor = ArgumentCaptor.forClass(Context.class);
+        when(templateEngine.process(eq("laudo"), contextCaptor.capture())).thenReturn("<html>laudo</html>");
+
+        laudoService.gerarPdf("av-1");
+
+        LaudoPdfData dados = (LaudoPdfData) contextCaptor.getValue().getVariable("laudo");
+        assertThat(dados.classificacao()).isEqualTo("SOBREPESO");
     }
 
     private static AvaliacaoFisicaDocument avaliacao() {
@@ -236,5 +352,15 @@ class LaudoServiceTest {
             null,
             null
         );
+    }
+
+    private static LaudoPdfData.Visual visualComFaixaAtual() {
+        var faixa = new LaudoPdfData.Faixa(
+            "Sobrepeso", 25.0, 30.0, ClassificacaoPalette.ATENCAO, true, "SOBREPESO");
+        var referencia = new LaudoPdfData.Referencia(
+            "Gordura corporal", "%", "ACSM", 25.0, 25.0, 30.0, List.of(faixa), null);
+        return new LaudoPdfData.Visual(
+            "laudo", null, null, "Sobrepeso", ClassificacaoPalette.ATENCAO,
+            referencia, null, null);
     }
 }
